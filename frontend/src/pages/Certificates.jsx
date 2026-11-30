@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
 import { certificatesAPI, settingsAPI, catResultsAPI } from '../services/api';
+import { resultUnitLabel } from '../utils/resultLabels';
 import { useAuth } from '../context/AuthContext';
 import useGradingScale, { gradeFor } from '../hooks/useGradingScale';
 import { Award, Download, Printer, X, Search, CheckCircle2, Loader2, FileCheck2, Pencil, PackageOpen, FileDown, Square, CheckSquare, BarChart3, GraduationCap, Upload, Trash2, Lock } from 'lucide-react';
@@ -989,7 +990,7 @@ export default function Certificates() {
                 if (y > PH - 20) { pdf.addPage(); y = 20; }
                 if (idx % 2 === 0) { pdf.setFillColor(250, 248, 244); pdf.rect(10, y - 3, PW - 20, 7, 'F'); }
                 pdf.setTextColor(30, 30, 30); pdf.setFontSize(7); pdf.setFont('helvetica', 'normal');
-                const uLabel = r.unit_id ? (r.unit_display_name || r.unit_name || '—') : `${r.student_main_course || r.course_name || 'Programme'} — Overall`;
+                const uLabel = resultUnitLabel(r);
                 pdf.text(String(uLabel).slice(0, 52), 14, y + 1);
                 pdf.text(r.marks !== null ? String(r.marks) : '—', 110, y + 1, { align: 'right' });
                 pdf.text(r.percentage !== null ? `${r.percentage}%` : '—', 130, y + 1, { align: 'right' });

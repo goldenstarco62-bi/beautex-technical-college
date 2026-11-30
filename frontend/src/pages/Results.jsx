@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { catPeriodsAPI, catResultsAPI, coursesAPI, studentsAPI, courseUnitsAPI, unitOfferingsAPI } from '../services/api';
 import { isStudentEnrolledInCourse } from '../utils/courseUtils';
+import { resultUnitLabel } from '../utils/resultLabels';
 import useGradingScale, { gradeFor } from '../hooks/useGradingScale';
 import {
     Award, BookOpen, Users, Search, Plus, X, Edit, Trash2, CheckCircle,
@@ -52,11 +53,9 @@ function WorkflowChip({ status }) {
     );
 }
 
-// A result row's unit can be a real linked unit (unit_id) or a legacy course-level
-// entry with no unit — the latter is shown as the student's programme overall assessment.
-const unitLabel = (r) => r.unit_id
-    ? (r.unit_display_name || r.unit_name || '—')
-    : `${r.student_main_course || r.course_name || 'Programme'} — Overall Assessment`;
+// A unit-less row is the programme's overall exam; it is named after the course
+// the marks were recorded under (see utils/resultLabels).
+const unitLabel = resultUnitLabel;
 const courseLabel = (r) => r.student_main_course || r.course_name || '—';
 
 export default function Results() {
@@ -613,7 +612,7 @@ export default function Results() {
             if (y > PH - 25) { pdf.addPage(); y = 15; }
             if (idx % 2 === 0) { pdf.setFillColor(250, 248, 244); pdf.rect(10, y - 2, PW - 20, 7, 'F'); }
             pdf.setTextColor(30, 30, 30); pdf.setFontSize(7); pdf.setFont('helvetica', 'normal');
-            const uLabel = r.unit_id ? (r.unit_display_name || r.unit_name || '—') : `${r.student_main_course || r.course_name || 'Programme'} — Overall`;
+            const uLabel = resultUnitLabel(r);
             pdf.text(String(uLabel).slice(0, 52), 14, y + 2);
             pdf.text(r.marks !== null ? String(r.marks) : '—', 110, y + 2, { align: 'right' });
             pdf.text(r.percentage !== null ? `${r.percentage}%` : '—', 130, y + 2, { align: 'right' });
