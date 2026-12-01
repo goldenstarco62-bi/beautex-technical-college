@@ -44,7 +44,7 @@ const GRADE_COLORS = {
 function GradeChip({ marks, grade }) {
     const color = GRADE_COLORS[grade] || 'bg-gray-50 text-gray-400 border-gray-200';
     return (
-        <div className={`inline-flex flex-col items-center px-3 py-1.5 rounded-2xl border font-black text-xs shadow-sm ${color}`}>
+        <div className={`inline-flex flex-col items-center px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl border font-black text-xs shadow-sm whitespace-nowrap ${color}`}>
             <span className="text-[11px]">{marks}%</span>
             <span className="text-[8px] font-bold opacity-60 mt-0.5 tracking-widest uppercase">{grade}</span>
         </div>
@@ -780,17 +780,17 @@ export default function UnitsCovered() {
     );
 
     return (
-        <div className="max-w-7xl mx-auto space-y-10 py-8 animate-in fade-in slide-in-from-bottom-4 duration-1000 pb-20">
+        <div className="max-w-7xl mx-auto space-y-6 sm:space-y-10 py-5 sm:py-8 animate-in fade-in slide-in-from-bottom-4 duration-1000 pb-20">
 
             {/* ── Header ─────────────────────────────────────────────────────── */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 border-b border-black/8 pb-8">
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4 sm:gap-6 border-b border-black/8 pb-5 sm:pb-8">
                 <div className="space-y-3">
-                    <div className="flex items-center gap-4">
-                        <div className="p-3.5 bg-gradient-to-br from-maroon to-maroon/80 shadow-2xl shadow-maroon/30 rounded-2xl text-gold">
-                            <Layers className="w-6 h-6" />
+                    <div className="flex items-center gap-3 sm:gap-4">
+                        <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-maroon to-maroon/80 shadow-2xl shadow-maroon/30 rounded-2xl text-gold shrink-0">
+                            <Layers className="w-5 h-5 sm:w-6 sm:h-6" />
                         </div>
-                        <div>
-                            <h1 className="text-3xl sm:text-4xl font-black text-black tracking-tight uppercase leading-none">
+                        <div className="min-w-0">
+                            <h1 className="text-2xl sm:text-4xl font-black text-black tracking-tight uppercase leading-none">
                                 {isStudent ? 'My Units Covered' : 'Units Covered Registry'}
                             </h1>
                             <div className="flex items-center gap-2 mt-1.5">
@@ -802,13 +802,13 @@ export default function UnitsCovered() {
                         </div>
                     </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full lg:w-auto">
                     <button
                         onClick={loadAll}
-                        className="bg-white text-maroon p-3.5 rounded-2xl hover:bg-maroon hover:text-white transition-all shadow-lg border border-maroon/10 group"
+                        className="bg-white text-maroon p-2.5 sm:p-3.5 rounded-2xl hover:bg-maroon hover:text-white transition-all shadow-lg border border-maroon/10 group"
                         title="Refresh data"
                     >
-                        <History className="w-5 h-5 group-hover:rotate-90 transition-transform duration-500" />
+                        <History className="w-4 h-4 sm:w-5 sm:h-5 group-hover:rotate-90 transition-transform duration-500" />
                     </button>
                     {isStudent && (
                         <button
@@ -827,9 +827,9 @@ export default function UnitsCovered() {
                                 }
                                 if (failed > 0) showToast(`${failed} of ${courseIds.length} transcripts failed to download.`, 'error');
                             }}
-                            className="flex-grow sm:flex-grow-0 bg-gradient-to-r from-maroon to-maroon/90 text-gold px-6 py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:shadow-maroon/30 hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 font-black text-xs uppercase tracking-widest shadow-lg border border-gold/20"
+                            className="flex-grow sm:flex-grow-0 bg-gradient-to-r from-maroon to-maroon/90 text-gold px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:shadow-maroon/30 hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 font-black text-[10px] sm:text-xs uppercase tracking-widest shadow-lg border border-gold/20"
                         >
-                            <FileDown className="w-5 h-5" /> Download Transcript(s)
+                            <FileDown className="w-4 h-4 sm:w-5 sm:h-5" /> Download Transcript(s)
                         </button>
                     )}
                     {canManage && (
@@ -838,9 +838,9 @@ export default function UnitsCovered() {
                                 <button
                                     onClick={handleBulkTranscriptDownload}
                                     disabled={bulkTranscriptBusy}
-                                    className="flex-grow sm:flex-grow-0 bg-gradient-to-r from-gold to-gold/80 text-maroon px-6 py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:shadow-gold/40 hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 font-black text-xs uppercase tracking-widest shadow-lg border border-maroon/20 disabled:opacity-50 disabled:hover:scale-100"
+                                    className="flex-grow sm:flex-grow-0 bg-gradient-to-r from-gold to-gold/80 text-maroon px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:shadow-gold/40 hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 font-black text-[10px] sm:text-xs uppercase tracking-widest shadow-lg border border-maroon/20 disabled:opacity-50 disabled:hover:scale-100"
                                 >
-                                    <FileDown className="w-5 h-5" /> Download Transcripts ({selectedTranscriptKeys.size})
+                                    <FileDown className="w-4 h-4 sm:w-5 sm:h-5" /> Download Transcripts ({selectedTranscriptKeys.size})
                                 </button>
                             )}
                             <button
@@ -851,15 +851,15 @@ export default function UnitsCovered() {
                                     setBatchMarks({});
                                     setShowBatchModal(true);
                                 }}
-                                className="flex-grow sm:flex-grow-0 bg-white text-maroon px-6 py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:bg-maroon hover:text-white transition-all shadow-lg hover:scale-[1.02] active:scale-95 font-black text-xs uppercase tracking-widest border border-maroon/15"
+                                className="flex-grow sm:flex-grow-0 bg-white text-maroon px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:bg-maroon hover:text-white transition-all shadow-lg hover:scale-[1.02] active:scale-95 font-black text-[10px] sm:text-xs uppercase tracking-widest border border-maroon/15"
                             >
-                                <Users className="w-5 h-5" /> Batch Entry
+                                <Users className="w-4 h-4 sm:w-5 sm:h-5" /> Batch Entry
                             </button>
                             <button
                                 onClick={() => { setEditingMark(null); setSingleForm({ student_id: '', course_id: selectedCourse, unit_id: '', marks: '' }); setShowModal(true); }}
-                                className="flex-grow sm:flex-grow-0 bg-gradient-to-r from-maroon to-maroon/90 text-gold px-6 py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:shadow-maroon/30 hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 font-black text-xs uppercase tracking-widest shadow-lg border border-gold/20"
+                                className="flex-grow sm:flex-grow-0 bg-gradient-to-r from-maroon to-maroon/90 text-gold px-4 py-2.5 sm:px-6 sm:py-3.5 rounded-2xl flex items-center justify-center gap-2 hover:shadow-maroon/30 hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 font-black text-[10px] sm:text-xs uppercase tracking-widest shadow-lg border border-gold/20"
                             >
-                                <Plus className="w-5 h-5" /> Record Mark
+                                <Plus className="w-4 h-4 sm:w-5 sm:h-5" /> Record Mark
                             </button>
                         </>
                     )}
@@ -868,21 +868,21 @@ export default function UnitsCovered() {
 
             {/* ── Stats (student) ─────────────────────────────────────────────── */}
             {isStudent && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    <div className="bg-white p-8 rounded-[2.5rem] border border-black/5 shadow-2xl relative overflow-hidden">
-                        <div className="absolute top-0 right-0 p-6 opacity-[0.03]"><TrendingUp className="w-24 h-24 text-black" /></div>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-8">
+                    <div className="col-span-2 md:col-span-1 bg-white p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] border border-black/5 shadow-2xl relative overflow-hidden">
+                        <div className="absolute top-0 right-0 p-4 sm:p-6 opacity-[0.03]"><TrendingUp className="w-16 h-16 sm:w-24 sm:h-24 text-black" /></div>
                         <p className="text-black/40 text-[10px] font-black uppercase tracking-widest mb-2">Overall Average</p>
                         <div className="flex items-baseline gap-2">
-                            <span className="text-5xl font-black text-black">{overallAvgWithExam}%</span>
+                            <span className="text-3xl sm:text-5xl font-black text-black">{overallAvgWithExam}%</span>
                         </div>
                         <p className="text-[9px] text-black/30 mt-1 font-bold uppercase tracking-wider">Transcript + final exam</p>
-                        <div className="mt-6 h-1.5 w-full bg-black/5 rounded-full overflow-hidden">
+                        <div className="mt-4 sm:mt-6 h-1.5 w-full bg-black/5 rounded-full overflow-hidden">
                             <div className="h-full bg-maroon transition-all duration-1000" style={{ width: `${overallAvgWithExam}%` }} />
                         </div>
                     </div>
-                    <div className="bg-white p-8 rounded-[2.5rem] border border-black/5 shadow-2xl">
+                    <div className="bg-white p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] border border-black/5 shadow-2xl">
                         <p className="text-black/40 text-[10px] font-black uppercase tracking-widest mb-2">Units Completed</p>
-                        <p className="text-5xl font-black text-black">{marks.length}</p>
+                        <p className="text-3xl sm:text-5xl font-black text-black">{marks.length}</p>
                         <p className="text-[10px] text-black/30 mt-3 font-bold uppercase tracking-wider">Across all courses</p>
                     </div>
                     {(() => {
@@ -895,9 +895,9 @@ export default function UnitsCovered() {
                         };
                         const ss = standingStyles[standing] || { bg: 'bg-white border-black/5', text: 'text-black', sub: 'text-maroon' };
                         return (
-                            <div className={`p-8 rounded-[2.5rem] border shadow-2xl ${ss.bg}`}>
+                            <div className={`col-span-2 md:col-span-1 p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] border shadow-2xl ${ss.bg}`}>
                                 <p className={`text-[10px] font-black uppercase tracking-widest mb-2 opacity-60 ${ss.text}`}>Current Standing</p>
-                                <p className={`text-3xl font-black uppercase ${ss.text}`}>{standing}</p>
+                                <p className={`text-2xl sm:text-3xl font-black uppercase ${ss.text}`}>{standing}</p>
                                 <p className={`text-[10px] mt-3 font-bold uppercase tracking-wider ${ss.sub}`}>Competency Profile</p>
                             </div>
                         );
@@ -906,22 +906,22 @@ export default function UnitsCovered() {
             )}
 
             {/* ── Main Registry Card ──────────────────────────────────────────── */}
-            <div className="card-light overflow-hidden shadow-2xl border border-maroon/5 min-h-[500px] transition-all duration-300 rounded-[2.5rem]">
+            <div className="card-light overflow-hidden shadow-2xl border border-maroon/5 min-h-[500px] transition-all duration-300 rounded-3xl sm:rounded-[2.5rem]">
                 {/* Toolbar */}
-                <div className="px-4 sm:px-10 py-5 sm:py-8 border-b flex flex-col gap-4 bg-maroon/[0.02] border-black/5">
+                <div className="px-4 sm:px-10 py-4 sm:py-8 border-b flex flex-col gap-4 bg-maroon/[0.02] border-black/5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
-                            <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-black">Units Covered Matrix</h3>
+                            <h3 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-black">Units Covered Matrix</h3>
                             <p className="text-xs font-bold mt-1 uppercase tracking-widest text-black/30">
                                 {filteredMarks.length} marks recorded across {Object.keys(isStudent ? ownByCourse : studentCourseMap).length} {isStudent ? 'courses' : 'students'}
                             </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                             {/* Course filter */}
                             <select
                                 value={selectedCourse}
                                 onChange={e => setSelectedCourse(e.target.value)}
-                                className="px-4 py-3 text-[10px] font-black uppercase tracking-widest outline-none shadow-sm bg-white border border-black/10 text-black rounded-2xl"
+                                className="px-3 sm:px-4 py-2.5 sm:py-3 text-[10px] font-black uppercase tracking-widest outline-none shadow-sm bg-white border border-black/10 text-black rounded-2xl max-w-full"
                             >
                                 <option value="">All Courses</option>
                                 {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -929,13 +929,13 @@ export default function UnitsCovered() {
                             {canManage && selectedCourse && (
                                 <button
                                     onClick={() => setShowManageUnitsModal(true)}
-                                    className="px-4 py-3 text-[10px] font-black uppercase tracking-widest transition-all shadow-sm flex items-center gap-1.5 bg-white border border-maroon/20 hover:bg-maroon hover:text-white text-maroon rounded-2xl"
+                                    className="px-3 sm:px-4 py-2.5 sm:py-3 text-[10px] font-black uppercase tracking-widest transition-all shadow-sm flex items-center gap-1.5 bg-white border border-maroon/20 hover:bg-maroon hover:text-white text-maroon rounded-2xl"
                                 >
                                     <BookOpen className="w-3.5 h-3.5" /> Manage Units
                                 </button>
                             )}
                             {/* Search */}
-                            <div className="flex-1 flex items-center gap-3 p-2 px-4 shadow-sm min-w-[200px] bg-white border border-black/5 rounded-2xl">
+                            <div className="flex-1 flex items-center gap-3 p-2 px-3 sm:px-4 shadow-sm min-w-[150px] bg-white border border-black/5 rounded-2xl">
                                 <Search className={`w-4 h-4 ${searchTerm ? 'text-maroon' : 'text-gray-300'}`} />
                                 <input
                                     type="text"
@@ -964,7 +964,7 @@ export default function UnitsCovered() {
                 {/* Admin                {/* Table content */}
                 <div className="table-container custom-scrollbar">
                     {/* Grade legend */}
-                    <div className="flex flex-wrap gap-4 px-6 py-3 border-b text-[9px] font-black uppercase tracking-widest bg-black/[0.01] border-b border-black/5 text-gray-400">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-3.5 sm:px-6 py-2.5 sm:py-3 border-b text-[9px] font-black uppercase tracking-widest bg-black/[0.01] border-b border-black/5 text-gray-400">
                         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-green-200 inline-block border border-green-300" />≥{thresholds.distinction}% Distinction</span>
                         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-blue-200 inline-block border border-blue-300" />≥{thresholds.credit}% Credit</span>
                         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-amber-200 inline-block border border-amber-300" />≥{thresholds.pass}% Pass</span>
@@ -986,14 +986,14 @@ export default function UnitsCovered() {
                                     const examMarks = exam ? parseFloat(exam.marks) : null;
                                     const result = combineResult(avg, examMarks);
                                     return (
-                                        <div key={cid} className="p-4 sm:p-6">
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-maroon/[0.02] border border-black/5 rounded-3xl px-6 py-5 gap-4">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="p-2.5 bg-maroon/5 rounded-2xl text-maroon shadow-sm">
-                                                        <BookOpen className="w-5 h-5" />
+                                        <div key={cid} className="p-3 sm:p-6">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-maroon/[0.02] border border-black/5 rounded-3xl px-4 py-4 sm:px-6 sm:py-5 gap-3 sm:gap-4">
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <div className="p-2.5 bg-maroon/5 rounded-2xl text-maroon shadow-sm shrink-0">
+                                                        <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
                                                     </div>
-                                                    <div>
-                                                        <p className="text-sm font-black text-black uppercase tracking-tight leading-none">{courseName}</p>
+                                                    <div className="min-w-0">
+                                                        <p className="text-xs sm:text-sm font-black text-black uppercase tracking-tight leading-tight">{courseName}</p>
                                                         <p className="text-[9px] font-bold text-black/30 uppercase tracking-widest mt-1">Course Code: {cid}</p>
                                                     </div>
                                                 </div>
@@ -1017,56 +1017,56 @@ export default function UnitsCovered() {
                                                         : <span className="text-[9px] font-black uppercase tracking-wider text-black/30">N/A</span>}
                                                 </div>
                                             </div>
-                                            <div className="mt-4 overflow-hidden border border-black/5 rounded-3xl shadow-sm">
-                                                <table className="w-full">
+                                            <div className="mt-3 sm:mt-4 overflow-x-auto border border-black/5 rounded-3xl shadow-sm">
+                                                <table className="w-full min-w-[440px]">
                                                     <thead>
                                                         <tr className="bg-black/[0.015] border-b border-black/5">
-                                                            <th className="px-6 py-3.5 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">Module / Unit</th>
-                                                            <th className="px-6 py-3.5 text-center text-[10px] font-black text-black/40 uppercase tracking-widest">Marks (%)</th>
-                                                            <th className="px-6 py-3.5 text-center text-[10px] font-black text-black/40 uppercase tracking-widest">Grade</th>
-                                                            <th className="px-6 py-3.5 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">Lecturer</th>
+                                                            <th className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">Module / Unit</th>
+                                                            <th className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-center text-[10px] font-black text-black/40 uppercase tracking-widest">Marks (%)</th>
+                                                            <th className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-center text-[10px] font-black text-black/40 uppercase tracking-widest">Grade</th>
+                                                            <th className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">Lecturer</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-black/5 bg-white">
                                                         {courseUnits.map((u, i) => (
                                                             <tr key={i} className="hover:bg-maroon/[0.01] transition-colors">
-                                                                <td className="px-6 py-4">
-                                                                    <p className="text-xs font-black text-black uppercase tracking-tight">{u.unit_name}</p>
+                                                                <td className="px-3 sm:px-6 py-2.5 sm:py-4">
+                                                                    <p className="text-[11px] sm:text-xs font-black text-black uppercase tracking-tight break-words">{u.unit_name}</p>
                                                                 </td>
-                                                                <td className="px-6 py-4 text-center">
+                                                                <td className="px-3 sm:px-6 py-2.5 sm:py-4 text-center">
                                                                     {isNAMark(u.marks)
-                                                                        ? <span className="text-sm font-black text-black/30">—</span>
-                                                                        : <span className="text-sm font-black text-black">{parseFloat(u.marks).toFixed(1)}%</span>}
+                                                                        ? <span className="text-xs sm:text-sm font-black text-black/30">—</span>
+                                                                        : <span className="text-xs sm:text-sm font-black text-black">{parseFloat(u.marks).toFixed(1)}%</span>}
                                                                 </td>
-                                                                <td className="px-6 py-4 text-center">
+                                                                <td className="px-3 sm:px-6 py-2.5 sm:py-4 text-center">
                                                                     {isNAMark(u.marks)
                                                                         ? <span className="text-[9px] font-black uppercase tracking-wider text-black/30">N/A</span>
                                                                         : <GradeChip marks={parseFloat(u.marks).toFixed(0)} grade={u.grade} />}
                                                                 </td>
-                                                                <td className="px-6 py-4">
-                                                                    <p className="text-[11px] font-bold text-black/50 uppercase">{u.lecturer || '—'}</p>
+                                                                <td className="px-3 sm:px-6 py-2.5 sm:py-4">
+                                                                    <p className="text-[10px] sm:text-[11px] font-bold text-black/50 uppercase">{u.lecturer || '—'}</p>
                                                                 </td>
                                                             </tr>
                                                         ))}
                                                     </tbody>
                                                     <tfoot>
                                                         <tr className="bg-black/[0.02] border-t-2 border-maroon/20 font-sans">
-                                                            <td className="px-6 py-3.5 text-[10px] font-black text-black/40 uppercase tracking-widest">Course Average</td>
-                                                            <td className="px-6 py-3.5 text-center"><span className="text-xs font-black text-maroon">{avg !== null ? `${avg}%` : '—'}</span></td>
-                                                            <td className="px-6 py-3.5 text-center">{avg !== null ? <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} /> : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">N/A</span>}</td>
+                                                            <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-[10px] font-black text-black/40 uppercase tracking-widest">Course Average</td>
+                                                            <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-center"><span className="text-xs font-black text-maroon">{avg !== null ? `${avg}%` : '—'}</span></td>
+                                                            <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-center">{avg !== null ? <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} /> : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">N/A</span>}</td>
                                                             <td />
                                                         </tr>
                                                         <tr className="bg-maroon/[0.05] border-t border-maroon/15 font-sans">
-                                                            <td className="px-6 py-3.5 text-[10px] font-black text-maroon uppercase tracking-widest">Final Exam</td>
-                                                            <td className="px-6 py-3.5 text-center"><span className="text-xs font-black text-black">{exam ? `${parseFloat(exam.marks).toFixed(1)}%` : '—'}</span></td>
-                                                            <td className="px-6 py-3.5 text-center">{exam ? <GradeChip marks={parseFloat(exam.marks).toFixed(0)} grade={exam.grade || calcGradeLabel(parseFloat(exam.marks), thresholds)} /> : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">Pending</span>}</td>
-                                                            <td><p className="text-[10px] font-bold text-black/40 uppercase">{exam?.examiner || ''}</p></td>
+                                                            <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-[10px] font-black text-maroon uppercase tracking-widest">Final Exam</td>
+                                                            <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-center"><span className="text-xs font-black text-black">{exam ? `${parseFloat(exam.marks).toFixed(1)}%` : '—'}</span></td>
+                                                            <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-center">{exam ? <GradeChip marks={parseFloat(exam.marks).toFixed(0)} grade={exam.grade || calcGradeLabel(parseFloat(exam.marks), thresholds)} /> : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">Pending</span>}</td>
+                                                            <td className="px-3 sm:px-6"><p className="text-[10px] font-bold text-black/40 uppercase">{exam?.examiner || ''}</p></td>
                                                         </tr>
                                                         <tr className="bg-maroon text-gold font-sans">
-                                                            <td className="px-6 py-3.5 text-[10px] font-black uppercase tracking-widest">Course Result</td>
-                                                            <td className="px-6 py-3.5 text-center"><span className="text-sm font-black">{result !== null ? `${result.toFixed(1)}%` : '—'}</span></td>
-                                                            <td className="px-6 py-3.5 text-center"><span className="text-[9px] font-black uppercase tracking-wider">{result !== null ? calcGradeLabel(result, thresholds) : 'Awaiting Exam'}</span></td>
-                                                            <td><p className="text-[8px] font-bold uppercase tracking-widest text-gold/70">Transcript + Final Exam (50/50)</p></td>
+                                                            <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-[10px] font-black uppercase tracking-widest">Course Result</td>
+                                                            <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-center"><span className="text-sm font-black">{result !== null ? `${result.toFixed(1)}%` : '—'}</span></td>
+                                                            <td className="px-3 sm:px-6 py-2.5 sm:py-3.5 text-center"><span className="text-[9px] font-black uppercase tracking-wider">{result !== null ? calcGradeLabel(result, thresholds) : 'Awaiting Exam'}</span></td>
+                                                            <td className="px-3 sm:px-6"><p className="text-[8px] font-bold uppercase tracking-widest text-gold/70">Transcript + Final Exam (50/50)</p></td>
                                                         </tr>
                                                     </tfoot>
                                                 </table>
@@ -1102,11 +1102,11 @@ export default function UnitsCovered() {
                                                 </button>
                                             </th>
                                             <th className="px-6 py-5 text-left text-[10px] font-black text-black/40 uppercase tracking-[0.2em] sticky left-[56px] bg-maroon/[0.03] z-10 min-w-[200px]">Student</th>
-                                            <th className="px-6 py-5 text-left text-[10px] font-black text-black/40 uppercase tracking-[0.2em] min-w-[160px]">Course</th>
-                                            <th className="px-6 py-5 text-left text-[10px] font-black text-black/40 uppercase tracking-[0.2em]">Units Recorded</th>
-                                            <th className="px-6 py-5 text-center text-[10px] font-black text-black/40 uppercase tracking-[0.2em] min-w-[100px]">Avg</th>
-                                            <th className="px-6 py-5 text-center text-[10px] font-black text-black/40 uppercase tracking-[0.2em]">Standing</th>
-                                            <th className="px-6 py-5 text-center text-[10px] font-black text-black/40 uppercase tracking-[0.2em]">Actions</th>
+                                            <th className="px-3 sm:px-6 py-4 sm:py-5 text-left text-[10px] font-black text-black/40 uppercase tracking-[0.2em] min-w-[130px] sm:min-w-[160px]">Course</th>
+                                            <th className="px-3 sm:px-6 py-4 sm:py-5 text-left text-[10px] font-black text-black/40 uppercase tracking-[0.2em]">Units Recorded</th>
+                                            <th className="px-3 sm:px-6 py-4 sm:py-5 text-center text-[10px] font-black text-black/40 uppercase tracking-[0.2em] min-w-[70px] sm:min-w-[100px]">Avg</th>
+                                            <th className="px-3 sm:px-6 py-4 sm:py-5 text-center text-[10px] font-black text-black/40 uppercase tracking-[0.2em]">Standing</th>
+                                            <th className="px-3 sm:px-6 py-4 sm:py-5 text-center text-[10px] font-black text-black/40 uppercase tracking-[0.2em]">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-black/5 bg-white">
@@ -1134,10 +1134,10 @@ export default function UnitsCovered() {
                                                             <p className="text-sm font-black text-black uppercase tracking-tight">{row.studentName}</p>
                                                             <p className="text-[8px] font-bold text-black/30 mt-0.5">{row.studentId}</p>
                                                         </td>
-                                                        <td className="px-6 py-5">
-                                                            <p className="text-xs font-black text-maroon uppercase tracking-tight">{course.courseName}</p>
+                                                        <td className="px-3 sm:px-6 py-4 sm:py-5">
+                                                            <p className="text-[11px] sm:text-xs font-black text-maroon uppercase tracking-tight">{course.courseName}</p>
                                                         </td>
-                                                        <td className="px-6 py-5">
+                                                        <td className="px-3 sm:px-6 py-4 sm:py-5">
                                                             {(() => {
                                                                 const rowKey = `${row.studentId}-${course.courseId}`;
                                                                 const isExpanded = expandedRows[rowKey];
@@ -1164,15 +1164,15 @@ export default function UnitsCovered() {
                                                                 );
                                                             })()}
                                                         </td>
-                                                        <td className="px-6 py-5 text-center">
-                                                            <span className="text-sm font-black text-black">{avg !== null ? `${avg}%` : '—'}</span>
+                                                        <td className="px-3 sm:px-6 py-4 sm:py-5 text-center">
+                                                            <span className="text-xs sm:text-sm font-black text-black">{avg !== null ? `${avg}%` : '—'}</span>
                                                         </td>
-                                                        <td className="px-6 py-5 text-center">
+                                                        <td className="px-3 sm:px-6 py-4 sm:py-5 text-center">
                                                             {avg !== null
                                                                 ? <GradeChip marks={avg} grade={grade} />
                                                                 : <span className="text-[9px] font-black uppercase tracking-wider text-black/25">N/A</span>}
                                                         </td>
-                                                        <td className="px-6 py-5">
+                                                        <td className="px-3 sm:px-6 py-4 sm:py-5">
                                                             <div className="flex items-center justify-center gap-2">
                                                                 <button
                                                                     onClick={() => handleViewTranscript(row.studentId, course.courseId)}
@@ -1207,10 +1207,10 @@ export default function UnitsCovered() {
             {showModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                     <div className="absolute inset-0 bg-black/40 backdrop-blur-xl animate-in fade-in duration-300" onClick={() => setShowModal(false)} />
-                    <div className="relative bg-white w-full max-w-md rounded-3xl shadow-2xl border border-black/5 p-8 animate-in zoom-in-95 duration-300">
-                        <div className="flex justify-between items-center mb-8">
+                    <div className="relative bg-white w-full max-w-md rounded-3xl shadow-2xl border border-black/5 p-5 sm:p-8 animate-in zoom-in-95 duration-300 max-h-[92vh] overflow-y-auto">
+                        <div className="flex justify-between items-center mb-6 sm:mb-8">
                             <div>
-                                <h2 className="text-xl font-bold text-gray-900 tracking-tight">
+                                <h2 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight">
                                     {editingMark ? 'Edit Academic Mark' : 'Record Unit Mark'}
                                 </h2>
                                 <p className="text-[10px] text-maroon font-bold uppercase tracking-[0.2em] mt-1">Competency-Based Registry</p>
@@ -1304,7 +1304,7 @@ export default function UnitsCovered() {
                                 }
                                 return null;
                             })()}
-                            <button type="submit" className="w-full bg-black text-white py-6 rounded-[2rem] font-black text-xs uppercase tracking-[0.3em] shadow-2xl hover:bg-maroon hover:scale-[1.02] active:scale-95 transition-all mt-4">
+                            <button type="submit" className="w-full bg-black text-white py-4 sm:py-6 rounded-[2rem] font-black text-xs uppercase tracking-[0.3em] shadow-2xl hover:bg-maroon hover:scale-[1.02] active:scale-95 transition-all mt-4">
                                 {editingMark ? 'Update Mark' : 'Save Mark'}
                             </button>
                         </form>
@@ -1316,10 +1316,10 @@ export default function UnitsCovered() {
             {showBatchModal && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                     <div className="absolute inset-0 bg-black/40 backdrop-blur-xl animate-in fade-in duration-300" onClick={() => setShowBatchModal(false)} />
-                    <div className="relative bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-black/5 p-8 animate-in zoom-in-95 duration-300 max-h-[90vh] flex flex-col">
-                        <div className="flex justify-between items-center mb-8 flex-shrink-0">
+                    <div className="relative bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-black/5 p-5 sm:p-8 animate-in zoom-in-95 duration-300 max-h-[92vh] sm:max-h-[90vh] flex flex-col">
+                        <div className="flex justify-between items-center mb-5 sm:mb-8 flex-shrink-0">
                             <div>
-                                <h2 className="text-xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
+                                <h2 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
                                     <Users className="w-5 h-5 text-maroon" /> Batch Unit Entry
                                 </h2>
                                 <p className="text-[10px] text-maroon font-bold uppercase tracking-[0.2em] mt-1">Record marks for an entire class in one go</p>
@@ -1357,18 +1357,18 @@ export default function UnitsCovered() {
                                     <tbody className="divide-y divide-black/5">
                                         {batchStudents.map(student => (
                                             <tr key={student.id} className="hover:bg-maroon/[0.02] transition-colors">
-                                                <td className="py-5">
+                                                <td className="py-3 sm:py-5 pr-2">
                                                     <p className="text-xs font-black text-black uppercase tracking-tight">{student.name}</p>
                                                     <p className="text-[9px] font-bold text-black/30">{student.id}</p>
                                                 </td>
-                                                <td className="py-5 text-center">
+                                                <td className="py-3 sm:py-5 text-center">
                                                     <input type="text" inputMode="decimal"
                                                         value={batchMarks[student.id] ?? ''}
                                                         onChange={e => setBatchMarks({ ...batchMarks, [student.id]: e.target.value })}
                                                         placeholder="— or N/A"
-                                                        className="w-24 bg-white border border-black/10 rounded-xl px-4 py-3 text-center text-sm font-black text-black" />
+                                                        className="w-20 sm:w-24 bg-white border border-black/10 rounded-xl px-2 sm:px-4 py-2.5 sm:py-3 text-center text-sm font-black text-black" />
                                                 </td>
-                                                <td className="py-5 text-right">
+                                                <td className="py-3 sm:py-5 text-right">
                                                     {(() => {
                                                         const existingMark = marks.find(m => String(m.student_id) === String(student.id) && String(m.course_id) === String(selectedCourse) && String(m.unit_id) === String(batchUnit));
                                                         if (String(batchMarks[student.id] ?? '').trim() !== '') {
@@ -1401,12 +1401,12 @@ export default function UnitsCovered() {
                             </div>
                         )}
 
-                        <div className="flex-shrink-0 pt-5 border-t border-black/5 flex justify-between items-center">
+                        <div className="flex-shrink-0 pt-4 sm:pt-5 border-t border-black/5 flex flex-col-reverse sm:flex-row gap-3 sm:gap-0 justify-between sm:items-center">
                             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">* Empty fields will be skipped</p>
                             <button
                                 onClick={handleBatchSubmit}
                                 disabled={submittingBatch || !batchUnit || batchStudents.length === 0}
-                                className="bg-black text-white px-8 py-3.5 rounded-[2rem] font-black text-xs uppercase tracking-[0.3em] shadow-2xl hover:bg-maroon hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-40"
+                                className="bg-black text-white px-6 sm:px-8 py-3 sm:py-3.5 rounded-[2rem] font-black text-xs uppercase tracking-[0.3em] shadow-2xl hover:bg-maroon hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-40"
                             >
                                 {submittingBatch ? 'Saving…' : 'Save All Marks'}
                             </button>
@@ -1418,17 +1418,17 @@ export default function UnitsCovered() {
             {/* ── View Transcript Modal ───────────────────────────────────────── */}
             {viewTarget && (
                 <div className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 z-[110]">
-                    <div className="w-full max-w-4xl shadow-2xl relative max-h-[95vh] flex flex-col overflow-hidden transition-all duration-300 bg-white border border-maroon/10 rounded-2xl sm:rounded-[2.5rem] p-6 sm:p-10">
+                    <div className="w-full max-w-4xl shadow-2xl relative max-h-[95vh] flex flex-col overflow-hidden transition-all duration-300 bg-white border border-maroon/10 rounded-2xl sm:rounded-[2.5rem] p-4 sm:p-10">
                         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-maroon via-gold to-maroon opacity-60 rounded-t-[2.5rem]" />
-                        <div className="flex justify-between items-center mb-8 shrink-0">
-                            <div>
-                                <h2 className="text-2xl font-black uppercase tracking-tight text-black">Student Transcript</h2>
+                        <div className="flex justify-between items-start sm:items-center gap-3 mb-5 sm:mb-8 shrink-0">
+                            <div className="min-w-0">
+                                <h2 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-black">Student Transcript</h2>
                                 <div className="w-10 h-0.5 bg-gold mt-2" />
                                 <p className="text-[10px] font-black uppercase tracking-widest mt-1 text-black/30">Units Covered — Official Academic Registry</p>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 shrink-0">
                                 {canManage && (
-                                    <span className="text-[9px] font-black uppercase tracking-widest px-3 py-1.5 bg-maroon/5 text-maroon rounded-full border border-maroon/10">
+                                    <span className="hidden lg:inline-flex text-[9px] font-black uppercase tracking-widest px-3 py-1.5 bg-maroon/5 text-maroon rounded-full border border-maroon/10">
                                         Click <Edit className="w-2.5 h-2.5 inline-block" /> to edit marks or module name
                                     </span>
                                 )}
@@ -1445,14 +1445,14 @@ export default function UnitsCovered() {
                             </div>
                         </div>
 
-                        <div className="space-y-6 overflow-y-auto pr-2 custom-scrollbar pb-10">
+                        <div className="space-y-5 sm:space-y-6 overflow-y-auto pr-1 sm:pr-2 custom-scrollbar pb-6 sm:pb-10">
                             {/* Student info */}
-                            <div className="flex flex-col sm:flex-row gap-6 items-start border-b pb-6 border-black/5">
-                                <div className="w-20 h-20 flex items-center justify-center text-3xl font-black shadow-xl shrink-0 rounded-3xl bg-maroon text-gold">
+                            <div className="flex flex-col sm:flex-row gap-4 sm:gap-6 items-start border-b pb-4 sm:pb-6 border-black/5">
+                                <div className="w-14 h-14 sm:w-20 sm:h-20 flex items-center justify-center text-2xl sm:text-3xl font-black shadow-xl shrink-0 rounded-2xl sm:rounded-3xl bg-maroon text-gold">
                                     {viewTarget.student.name.charAt(0)}
                                 </div>
-                                <div>
-                                    <h3 className="text-2xl font-black uppercase tracking-tight text-black">{viewTarget.student.name}</h3>
+                                <div className="min-w-0">
+                                    <h3 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-black break-words">{viewTarget.student.name}</h3>
                                     <p className="text-xs font-bold uppercase tracking-widest mt-1 text-black/40">Student ID: {viewTarget.student.id}</p>
                                     <p className="text-[10px] font-black uppercase tracking-widest px-3 py-1 inline-block mt-2 bg-maroon/5 text-maroon rounded-full">
                                         {viewTarget.student.course || 'Independent Enrollment'}
@@ -1487,12 +1487,12 @@ export default function UnitsCovered() {
                                         .filter(name => name && !markedNames.has(name.toLowerCase()));
                                     return (
                                         <div key={cid} className="border overflow-hidden rounded-2xl border-black/8">
-                                            <div className="flex items-center justify-between px-6 py-4 border-b bg-maroon/[0.04] border-black/8">
-                                                <div className="flex items-center gap-3">
-                                                    <BookOpen className="w-4 h-4 text-maroon" />
-                                                    <p className="text-sm font-black uppercase tracking-tight text-black">{name}</p>
+                                            <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-3 sm:py-4 border-b bg-maroon/[0.04] border-black/8">
+                                                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                                                    <BookOpen className="w-4 h-4 text-maroon shrink-0" />
+                                                    <p className="text-xs sm:text-sm font-black uppercase tracking-tight text-black">{name}</p>
                                                 </div>
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                                                     <span className="text-[8px] font-black uppercase tracking-widest text-black/30">Avg</span>
                                                     {avg !== null
                                                         ? <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} />
@@ -1505,15 +1505,16 @@ export default function UnitsCovered() {
                                                     )}
                                                 </div>
                                             </div>
-                                            <table className="w-full">
+                                            <div className="overflow-x-auto">
+                                            <table className="w-full min-w-[520px]">
                                                 <thead>
                                                     <tr className="border-b bg-black/[0.015] border-black/5">
-                                                        <th className="px-5 py-3 text-left text-[10px] font-black uppercase tracking-widest text-black/40">Module / Unit</th>
-                                                        <th className="px-5 py-3 text-center text-[10px] font-black uppercase tracking-widest text-black/40">Marks (%)</th>
-                                                        <th className="px-5 py-3 text-center text-[10px] font-black uppercase tracking-widest text-black/40">Grade</th>
-                                                        <th className="px-5 py-3 text-left text-[10px] font-black uppercase tracking-widest text-black/40">Lecturer</th>
+                                                        <th className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-left text-[10px] font-black uppercase tracking-widest text-black/40">Module / Unit</th>
+                                                        <th className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center text-[10px] font-black uppercase tracking-widest text-black/40">Marks (%)</th>
+                                                        <th className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center text-[10px] font-black uppercase tracking-widest text-black/40">Grade</th>
+                                                        <th className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-left text-[10px] font-black uppercase tracking-widest text-black/40">Lecturer</th>
                                                         {canManage && (
-                                                            <th className="px-5 py-3 text-center text-[10px] font-black uppercase tracking-widest text-black/40">Edit</th>
+                                                            <th className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center text-[10px] font-black uppercase tracking-widest text-black/40">Edit</th>
                                                         )}
                                                     </tr>
                                                 </thead>
@@ -1527,20 +1528,20 @@ export default function UnitsCovered() {
                                                             String(editingTranscriptMark.course_id)  === String(u.course_id);
                                                         return (
                                                             <tr key={i} className="hover:bg-maroon/[0.012] transition-colors">
-                                                                <td className="px-5 py-4">
+                                                                <td className="px-2.5 sm:px-5 py-2.5 sm:py-4">
                                                                     {isEditingThis ? (
                                                                         <input
                                                                             type="text"
                                                                             value={transcriptEditUnitName}
                                                                             onChange={e => setTranscriptEditUnitName(e.target.value)}
-                                                                            className="w-full min-w-[140px] border border-maroon/40 rounded-xl px-2.5 py-1.5 text-xs font-black text-black uppercase focus:outline-none focus:ring-1 focus:ring-maroon"
+                                                                            className="w-full min-w-[110px] sm:min-w-[140px] border border-maroon/40 rounded-xl px-2.5 py-1.5 text-xs font-black text-black uppercase focus:outline-none focus:ring-1 focus:ring-maroon"
                                                                             placeholder="Module / Unit Name"
                                                                         />
                                                                     ) : (
                                                                         <p className="text-xs font-black uppercase text-black">{u.unit_name}</p>
                                                                     )}
                                                                 </td>
-                                                                <td className="px-5 py-4 text-center">
+                                                                <td className="px-2.5 sm:px-5 py-2.5 sm:py-4 text-center">
                                                                     {isEditingThis ? (
                                                                         <input
                                                                             type="text"
@@ -1555,7 +1556,7 @@ export default function UnitsCovered() {
                                                                             : <span className="text-xs font-black text-black">{parseFloat(u.marks).toFixed(1)}%</span>
                                                                     )}
                                                                 </td>
-                                                                <td className="px-5 py-4 text-center">
+                                                                <td className="px-2.5 sm:px-5 py-2.5 sm:py-4 text-center">
                                                                     {isEditingThis
                                                                         ? (isNAMark(transcriptEditValue)
                                                                             ? <span className="text-[9px] font-black uppercase tracking-wider text-black/30">N/A</span>
@@ -1564,9 +1565,9 @@ export default function UnitsCovered() {
                                                                             ? <span className="text-[9px] font-black uppercase tracking-wider text-black/30">N/A</span>
                                                                             : <GradeChip marks={parseFloat(u.marks).toFixed(0)} grade={u.grade || calcGradeLabel(parseFloat(u.marks), thresholds)} />)}
                                                                 </td>
-                                                                <td className="px-5 py-4"><p className="text-[11px] font-bold text-black/50 uppercase">{u.lecturer || '—'}</p></td>
+                                                                <td className="px-2.5 sm:px-5 py-2.5 sm:py-4"><p className="text-[11px] font-bold text-black/50 uppercase">{u.lecturer || '—'}</p></td>
                                                                 {canManage && (
-                                                                    <td className="px-5 py-4 text-center">
+                                                                    <td className="px-2.5 sm:px-5 py-2.5 sm:py-4 text-center">
                                                                         {isEditingThis ? (
                                                                             <div className="flex items-center justify-center gap-1.5">
                                                                                 <button
@@ -1610,17 +1611,17 @@ export default function UnitsCovered() {
                                                 </tbody>
                                                 <tfoot>
                                                     <tr className="bg-black/[0.02] border-t-2 border-maroon/20">
-                                                        <td className="px-5 py-3 text-[10px] font-black uppercase tracking-widest text-black/40">Course Average</td>
-                                                        <td className="px-5 py-3 text-center"><span className="text-xs font-black text-maroon">{avg !== null ? `${avg}%` : '—'}</span></td>
-                                                        <td className="px-5 py-3 text-center">{avg !== null ? <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} /> : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">N/A</span>}</td>
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-[10px] font-black uppercase tracking-widest text-black/40">Course Average</td>
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center"><span className="text-xs font-black text-maroon">{avg !== null ? `${avg}%` : '—'}</span></td>
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center">{avg !== null ? <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} /> : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">N/A</span>}</td>
                                                         <td />
                                                         {canManage && <td />}
                                                     </tr>
                                                     <tr className="bg-maroon/[0.05] border-t border-maroon/15">
-                                                        <td className="px-5 py-3">
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3">
                                                             <p className="text-[10px] font-black uppercase tracking-widest text-maroon">Final Exam</p>
                                                             {!exam && (
-                                                                <p className="text-[8px] font-bold uppercase tracking-wider text-black/35 mt-0.5">
+                                                                <p className="text-[8px] font-bold uppercase tracking-wider text-black/35 mt-0.5 break-words">
                                                                     {unitsTotal === 0
                                                                         ? 'All units must be covered first'
                                                                         : unitsComplete
@@ -1629,7 +1630,7 @@ export default function UnitsCovered() {
                                                                 </p>
                                                             )}
                                                         </td>
-                                                        <td className="px-5 py-3 text-center">
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center">
                                                             {editingExam ? (
                                                                 <input
                                                                     type="number"
@@ -1645,14 +1646,14 @@ export default function UnitsCovered() {
                                                                 <span className="text-xs font-black text-black/25">&mdash;</span>
                                                             )}
                                                         </td>
-                                                        <td className="px-5 py-3 text-center">
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center">
                                                             {exam
                                                                 ? <GradeChip marks={parseFloat(exam.marks).toFixed(0)} grade={exam.grade || calcGradeLabel(parseFloat(exam.marks), thresholds)} />
                                                                 : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">Pending</span>}
                                                         </td>
-                                                        <td className="px-5 py-3"><p className="text-[11px] font-bold text-black/50 uppercase">{exam?.examiner || '—'}</p></td>
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3"><p className="text-[11px] font-bold text-black/50 uppercase">{exam?.examiner || '—'}</p></td>
                                                         {canManage && (
-                                                            <td className="px-5 py-3 text-center">
+                                                            <td className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center">
                                                                 {editingExam ? (
                                                                     <div className="flex items-center justify-center gap-1.5">
                                                                         <button
@@ -1700,14 +1701,15 @@ export default function UnitsCovered() {
                                                         )}
                                                     </tr>
                                                     <tr className="bg-maroon text-gold">
-                                                        <td className="px-5 py-3.5 text-[10px] font-black uppercase tracking-widest">Course Result</td>
-                                                        <td className="px-5 py-3.5 text-center"><span className="text-sm font-black">{result !== null ? `${result.toFixed(1)}%` : '—'}</span></td>
-                                                        <td className="px-5 py-3.5 text-center"><span className="text-[9px] font-black uppercase tracking-wider">{result !== null ? calcGradeLabel(result, thresholds) : 'Awaiting Exam'}</span></td>
-                                                        <td className="px-5 py-3.5"><p className="text-[8px] font-bold uppercase tracking-widest text-gold/70">Transcript + Final Exam (50/50)</p></td>
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5 text-[10px] font-black uppercase tracking-widest">Course Result</td>
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5 text-center"><span className="text-sm font-black">{result !== null ? `${result.toFixed(1)}%` : '—'}</span></td>
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5 text-center"><span className="text-[9px] font-black uppercase tracking-wider">{result !== null ? calcGradeLabel(result, thresholds) : 'Awaiting Exam'}</span></td>
+                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5"><p className="text-[8px] font-bold uppercase tracking-widest text-gold/70">Transcript + Final Exam (50/50)</p></td>
                                                         {canManage && <td />}
                                                     </tr>
                                                 </tfoot>
                                             </table>
+                                            </div>
                                         </div>
                                     );
                                 });
@@ -1719,12 +1721,12 @@ export default function UnitsCovered() {
 
             {/* ── Manage Units Modal ────────────────────────────────────────── */}
             {showManageUnitsModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4">
                     <div className="absolute inset-0 bg-black/40 backdrop-blur-xl animate-in fade-in duration-300" onClick={() => setShowManageUnitsModal(false)} />
-                    <div className="relative bg-white w-full max-w-2xl rounded-[3rem] shadow-2xl border border-black/5 p-10 animate-in zoom-in-95 duration-300 max-h-[90vh] flex flex-col">
-                        <div className="flex justify-between items-center mb-6 flex-shrink-0">
-                            <div>
-                                <h2 className="text-2xl font-black text-black uppercase tracking-tight flex items-center gap-2">
+                    <div className="relative bg-white w-full max-w-2xl rounded-3xl sm:rounded-[3rem] shadow-2xl border border-black/5 p-4 sm:p-10 animate-in zoom-in-95 duration-300 max-h-[92vh] sm:max-h-[90vh] flex flex-col">
+                        <div className="flex justify-between items-center gap-2 mb-5 sm:mb-6 flex-shrink-0">
+                            <div className="min-w-0">
+                                <h2 className="text-lg sm:text-2xl font-black text-black uppercase tracking-tight flex items-center gap-2 flex-wrap">
                                     Manage Course Units <span className="text-xs bg-maroon/10 text-maroon px-2 py-0.5 rounded-full">{units.length}</span>
                                 </h2>
                                 <p className="text-[10px] text-maroon font-bold uppercase tracking-[0.2em] mt-1">
@@ -1737,15 +1739,15 @@ export default function UnitsCovered() {
                         </div>
 
                         {/* Add Unit Form */}
-                        <form onSubmit={handleAddUnit} className="flex gap-3 mb-6 flex-shrink-0">
+                        <form onSubmit={handleAddUnit} className="flex flex-col sm:flex-row gap-2 sm:gap-3 mb-5 sm:mb-6 flex-shrink-0">
                             <input
                                 type="text"
                                 placeholder="Enter unit / module name..."
                                 value={newUnitName}
                                 onChange={e => setNewUnitName(e.target.value)}
-                                className="flex-1 bg-gray-50 border border-black/10 outline-none rounded-2xl px-6 py-4 text-xs font-bold text-zinc-800"
+                                className="flex-1 min-w-0 bg-gray-50 border border-black/10 outline-none rounded-2xl px-4 sm:px-6 py-3 sm:py-4 text-xs font-bold text-zinc-800"
                             />
-                            <button type="submit" className="bg-maroon text-gold px-6 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-1 hover:bg-elite-maroon transition-all shadow-md">
+                            <button type="submit" className="bg-maroon text-gold px-6 py-3 sm:py-0 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-1 hover:bg-elite-maroon transition-all shadow-md shrink-0">
                                 <Plus className="w-4 h-4" /> Add
                             </button>
                         </form>
@@ -1756,22 +1758,22 @@ export default function UnitsCovered() {
                                 <p className="text-center text-xs font-bold text-black/30 py-8">No units defined yet for this course.</p>
                             ) : (
                                 units.map((u) => (
-                                    <div key={u.id} className="flex items-center justify-between p-4 bg-gray-50 border border-black/5 rounded-2xl hover:border-maroon/20 transition-all">
+                                    <div key={u.id} className="flex items-center justify-between gap-2 p-3 sm:p-4 bg-gray-50 border border-black/5 rounded-2xl hover:border-maroon/20 transition-all">
                                         {editingUnitId === u.id ? (
-                                            <div className="flex-1 flex gap-2">
+                                            <div className="flex-1 flex flex-wrap gap-2">
                                                 <input
                                                     type="text"
                                                     value={editingUnitName}
                                                     onChange={e => setEditingUnitName(e.target.value)}
-                                                    className="flex-1 bg-white border border-black/10 rounded-xl px-4 py-2 text-xs font-bold text-black"
+                                                    className="flex-1 min-w-0 bg-white border border-black/10 rounded-xl px-3 sm:px-4 py-2 text-xs font-bold text-black"
                                                 />
-                                                <button onClick={() => handleUpdateUnit(u.id)} className="bg-green-600 text-white px-4 rounded-xl text-xs font-black uppercase">Save</button>
-                                                <button onClick={() => setEditingUnitId(null)} className="bg-gray-200 text-black px-4 rounded-xl text-xs font-black uppercase">Cancel</button>
+                                                <button onClick={() => handleUpdateUnit(u.id)} className="bg-green-600 text-white px-3 sm:px-4 py-2 rounded-xl text-xs font-black uppercase shrink-0">Save</button>
+                                                <button onClick={() => setEditingUnitId(null)} className="bg-gray-200 text-black px-3 sm:px-4 py-2 rounded-xl text-xs font-black uppercase shrink-0">Cancel</button>
                                             </div>
                                         ) : (
                                             <>
-                                                <span className="text-xs font-black text-black uppercase tracking-tight">{u.name}</span>
-                                                <div className="flex items-center gap-2">
+                                                <span className="text-xs font-black text-black uppercase tracking-tight min-w-0 truncate pr-1">{u.name}</span>
+                                                <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                                                     {/* Edit */}
                                                     <button
                                                         type="button"
@@ -2165,14 +2167,14 @@ export default function UnitsCovered() {
             )}
             {/* ── TOAST NOTIFICATION ── */}
             {toast && (
-                <div className="fixed bottom-6 right-6 z-[9999] animate-in slide-in-from-bottom-5 duration-300">
-                    <div className={`flex items-center gap-3 px-6 py-4 rounded-2xl shadow-2xl border text-xs font-black uppercase tracking-wider ${
+                <div className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-6 z-[9999] animate-in slide-in-from-bottom-5 duration-300">
+                    <div className={`flex items-start gap-3 px-4 sm:px-6 py-3 sm:py-4 rounded-2xl shadow-2xl border text-[10px] sm:text-xs font-black uppercase tracking-wider ${
                         toast.type === 'error'
                             ? 'bg-red-50 text-red-700 border-red-200 shadow-red-100'
                             : 'bg-green-50 text-green-700 border-green-200 shadow-green-100'
                     }`}>
-                        <span>{toast.message}</span>
-                        <button onClick={() => setToast(null)} className="p-1 hover:opacity-70 transition-opacity">
+                        <span className="flex-1 min-w-0 break-words leading-relaxed normal-case">{toast.message}</span>
+                        <button onClick={() => setToast(null)} className="p-1 shrink-0 hover:opacity-70 transition-opacity">
                             <X className="w-4 h-4" />
                         </button>
                     </div>
@@ -2183,7 +2185,7 @@ export default function UnitsCovered() {
             {confirmDialog && (
                 <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
                     <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={closeConfirm} />
-                    <div className="relative bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-black/5 p-8 animate-in zoom-in-95 duration-200">
+                    <div className="relative bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-black/5 p-5 sm:p-8 animate-in zoom-in-95 duration-200">
                         <div className="flex flex-col items-center text-center gap-4">
                             <div className="w-14 h-14 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center">
                                 <AlertTriangle className="w-7 h-7 text-red-500" />

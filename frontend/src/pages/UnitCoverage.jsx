@@ -530,18 +530,18 @@ export default function UnitCoverage() {
 
             {/* ── Toast ──────────────────────────────────────────────────────── */}
             {toast && (
-                <div className={`fixed bottom-6 right-6 z-[9999] px-5 py-4 rounded-2xl shadow-2xl text-white text-sm font-black uppercase tracking-wider flex items-center gap-3 animate-in slide-in-from-bottom-4 duration-300 ${
+                <div className={`fixed bottom-4 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-6 z-[9999] px-4 sm:px-2.5 sm:px-5 py-2.5 sm:py-3 sm:py-4 rounded-2xl shadow-2xl text-white text-[10px] sm:text-sm font-black uppercase tracking-wider flex items-center gap-3 animate-in slide-in-from-bottom-4 duration-300 ${
                     toast.type === 'error' ? 'bg-red-600' : toast.type === 'info' ? 'bg-blue-600' : 'bg-green-600'
                 }`}>
-                    {toast.type === 'error' ? <AlertTriangle className="w-5 h-5" /> : <Check className="w-5 h-5" />}
-                    {toast.message}
+                    {toast.type === 'error' ? <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /> : <Check className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />}
+                    <span className="flex-1 min-w-0 break-words leading-relaxed normal-case">{toast.message}</span>
                 </div>
             )}
 
             {/* ── Confirm Dialog ─────────────────────────────────────────────── */}
             {confirmDialog && (
                 <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl">
+                    <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl">
                         <p className="text-sm font-bold text-black mb-6">{confirmDialog.message}</p>
                         <div className="flex gap-3">
                             <button onClick={() => { confirmDialog.onConfirm(); setConfirmDialog(null); }} className="flex-1 bg-maroon text-white py-3 rounded-2xl font-black text-xs uppercase tracking-widest">Confirm</button>
@@ -554,7 +554,7 @@ export default function UnitCoverage() {
             {/* ── Duplicate Dialog ───────────────────────────────────────────── */}
             {duplicateDialog && (
                 <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl space-y-4">
+                    <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
                         <div className="flex items-center gap-3">
                             <AlertTriangle className="w-6 h-6 text-amber-500" />
                             <h3 className="text-sm font-black text-black uppercase">Similar Unit Detected</h3>
@@ -587,14 +587,14 @@ export default function UnitCoverage() {
             )}
 
             {/* ── Header ─────────────────────────────────────────────────────── */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 border-b border-black/8 pb-8">
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4 sm:gap-6 border-b border-black/8 pb-5 sm:pb-8">
                 <div className="space-y-2">
-                    <div className="flex items-center gap-4">
-                        <div className="p-3.5 bg-gradient-to-br from-maroon to-maroon/80 shadow-2xl shadow-maroon/30 rounded-2xl text-gold">
-                            <Layers className="w-6 h-6" />
+                    <div className="flex items-center gap-3 sm:gap-4">
+                        <div className="p-2.5 sm:p-3.5 bg-gradient-to-br from-maroon to-maroon/80 shadow-2xl shadow-maroon/30 rounded-2xl text-gold shrink-0">
+                            <Layers className="w-5 h-5 sm:w-6 sm:h-6" />
                         </div>
-                        <div>
-                            <h1 className="text-3xl sm:text-4xl font-black text-black tracking-tight uppercase">
+                        <div className="min-w-0">
+                            <h1 className="text-2xl sm:text-4xl font-black text-black tracking-tight uppercase leading-tight">
                                 {isStudent ? 'My Course Progress' : 'Unit Coverage Tracker'}
                             </h1>
                             <p className="text-[10px] text-black/40 font-black tracking-[0.3em] uppercase mt-1">
@@ -603,17 +603,17 @@ export default function UnitCoverage() {
                         </div>
                     </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
-                    <button onClick={loadAllData} id="btn-refresh" className="bg-white text-maroon p-3.5 rounded-2xl hover:bg-maroon hover:text-white transition-all shadow-lg border border-maroon/10 group" title="Refresh">
-                        <RefreshCw className="w-5 h-5 group-hover:rotate-180 transition-transform duration-500" />
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <button onClick={loadAllData} id="btn-refresh" className="bg-white text-maroon p-2.5 sm:p-3.5 rounded-2xl hover:bg-maroon hover:text-white transition-all shadow-lg border border-maroon/10 group" title="Refresh">
+                        <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5 group-hover:rotate-180 transition-transform duration-500" />
                     </button>
                     {!isStudent && (
                         <>
-                            <button onClick={handleDownloadCSV} id="btn-export-csv" className="bg-white text-maroon px-5 py-3.5 rounded-2xl flex items-center gap-2 hover:bg-maroon hover:text-white transition-all shadow-lg font-black text-xs uppercase tracking-widest border border-maroon/15">
+                            <button onClick={handleDownloadCSV} id="btn-export-csv" className="bg-white text-maroon px-3.5 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl flex items-center gap-2 hover:bg-maroon hover:text-white transition-all shadow-lg font-black text-[10px] sm:text-xs uppercase tracking-widest border border-maroon/15">
                                 Export CSV
                             </button>
-                            <button onClick={handleDownloadPDF} id="btn-export-pdf" className="bg-gradient-to-r from-maroon to-maroon/90 text-gold px-5 py-3.5 rounded-2xl flex items-center gap-2 hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 font-black text-xs uppercase tracking-widest shadow-lg border border-gold/20">
-                                <FileDown className="w-5 h-5" /> Export PDF
+                            <button onClick={handleDownloadPDF} id="btn-export-pdf" className="bg-gradient-to-r from-maroon to-maroon/90 text-gold px-3.5 py-2.5 sm:px-5 sm:py-3.5 rounded-2xl flex items-center gap-2 hover:shadow-xl transition-all hover:scale-[1.02] active:scale-95 font-black text-[10px] sm:text-xs uppercase tracking-widest shadow-lg border border-gold/20">
+                                <FileDown className="w-4 h-4 sm:w-5 sm:h-5" /> Export PDF
                             </button>
                         </>
                     )}
@@ -626,7 +626,7 @@ export default function UnitCoverage() {
             {isStudent && (
                 <div className="space-y-8 animate-in fade-in duration-500">
                     {progressError ? (
-                        <div className="bg-red-50 p-16 rounded-[2.5rem] border border-red-200 shadow-2xl text-center">
+                        <div className="bg-red-50 p-8 sm:p-16 rounded-[2.5rem] border border-red-200 shadow-2xl text-center">
                             <AlertTriangle className="w-10 h-10 text-red-400 mx-auto mb-4" />
                             <p className="text-sm font-bold text-red-600 mb-2">Could not load your progress</p>
                             <p className="text-[10px] font-black text-red-400 uppercase tracking-[0.2em]">{progressError}</p>
@@ -635,17 +635,17 @@ export default function UnitCoverage() {
                             </button>
                         </div>
                     ) : studentProgress.length === 0 ? (
-                        <div className="bg-white p-16 rounded-[2.5rem] border border-black/5 shadow-2xl text-center">
+                        <div className="bg-white p-8 sm:p-16 rounded-[2.5rem] border border-black/5 shadow-2xl text-center">
                             <BookOpen className="w-10 h-10 text-black/15 mx-auto mb-4" />
                             <p className="text-[10px] font-black text-black/20 uppercase tracking-[0.3em]">No course progress yet. Units will appear once your teacher marks them as covered for you.</p>
                         </div>
                     ) : (
                         studentProgress.map(cp => (
-                            <div key={cp.course_id} className="bg-white rounded-[2.5rem] border border-black/5 shadow-2xl overflow-hidden">
-                                <div className="p-8 border-b border-black/5 bg-gradient-to-r from-maroon/[0.02] to-transparent">
+                            <div key={cp.course_id} className="bg-white rounded-3xl sm:rounded-[2.5rem] border border-black/5 shadow-2xl overflow-hidden">
+                                <div className="p-5 sm:p-8 border-b border-black/5 bg-gradient-to-r from-maroon/[0.02] to-transparent">
                                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                                        <div>
-                                            <h2 className="text-2xl font-black text-black uppercase">{cp.course_name}</h2>
+                                        <div className="min-w-0">
+                                            <h2 className="text-lg sm:text-2xl font-black text-black uppercase break-words">{cp.course_name}</h2>
                                             <p className="text-xs text-black/30 font-bold mt-1 uppercase tracking-widest">{cp.course_id}</p>
                                         </div>
                                         <div className="flex items-center gap-4 w-full md:w-56">
@@ -662,29 +662,29 @@ export default function UnitCoverage() {
                                     </div>
                                 </div>
                                 <div className="overflow-x-auto">
-                                    <table className="w-full">
+                                    <table className="w-full min-w-[620px]">
                                         <thead>
                                             <tr className="bg-black/[0.015] border-b border-black/5">
                                                 {['Status', 'Unit', 'Teacher / Date', 'Materials', 'Confirmation'].map(h => (
-                                                    <th key={h} className="px-6 py-4 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">{h}</th>
+                                                    <th key={h} className="px-3 sm:px-6 py-3 sm:py-4 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">{h}</th>
                                                 ))}
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-black/5">
                                             {cp.units.map(u => (
                                                 <tr key={u.id} className="hover:bg-black/[0.005] transition-colors">
-                                                    <td className="px-6 py-4">
+                                                    <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                         {u.is_covered ? (
                                                             <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-50 border border-green-200 rounded-full text-green-700 text-[9px] font-black uppercase">✅ Covered</span>
                                                         ) : (
                                                             <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 border border-amber-200 rounded-full text-amber-600 text-[9px] font-black uppercase">🟡 Pending</span>
                                                         )}
                                                     </td>
-                                                    <td className="px-6 py-4">
+                                                    <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                         <p className="text-xs font-black text-black uppercase">{u.name}</p>
                                                         {u.description && <p className="text-[10px] text-black/40 mt-0.5">{u.description}</p>}
                                                     </td>
-                                                    <td className="px-6 py-4">
+                                                    <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                         {u.is_covered ? (
                                                             <div>
                                                                 <p className="text-xs font-black text-black uppercase">{u.teacher_name}</p>
@@ -692,7 +692,7 @@ export default function UnitCoverage() {
                                                             </div>
                                                         ) : '—'}
                                                     </td>
-                                                    <td className="px-6 py-4 text-xs text-black/40">
+                                                    <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs text-black/40">
                                                         {u.is_covered && u.material_urls ? (
                                                             (() => {
                                                                 try {
@@ -706,7 +706,7 @@ export default function UnitCoverage() {
                                                             })()
                                                         ) : '—'}
                                                     </td>
-                                                    <td className="px-6 py-4">
+                                                    <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                         {u.is_covered ? (
                                                             u.student_confirmation ? (
                                                                 <div className="flex flex-col items-start gap-1">
@@ -749,7 +749,7 @@ export default function UnitCoverage() {
             {isTeacher && (
                 <div className="space-y-8">
                     {/* Course Selector */}
-                    <div className="bg-white p-6 rounded-[2rem] border border-black/5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="bg-white p-5 sm:p-6 rounded-3xl sm:rounded-[2rem] border border-black/5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                             <h3 className="text-base font-black text-black uppercase tracking-tight">Select Course</h3>
                             <p className="text-[10px] text-black/40 font-bold uppercase mt-0.5">Choose a course to manage per-student coverage</p>
@@ -790,7 +790,7 @@ export default function UnitCoverage() {
                             </div>
 
                             {/* Tab Navigation */}
-                            <div className="flex gap-2 bg-black/[0.03] p-1.5 rounded-2xl w-fit">
+                            <div className="tab-bar-mobile bg-black/[0.03] p-1.5 rounded-2xl w-full sm:w-fit">
                                 {[
                                     { key: 'students', label: 'Students', icon: Users },
                                     { key: 'units', label: 'Units Grid', icon: Layers },
@@ -798,7 +798,7 @@ export default function UnitCoverage() {
                                     { key: 'confirmations', label: 'Responses', icon: MessageSquare },
                                 ].map(tab => (
                                     <button key={tab.key} onClick={() => setActiveTab(tab.key)}
-                                        className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                                        className={`flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shrink-0 whitespace-nowrap ${
                                             activeTab === tab.key ? 'bg-maroon text-white shadow-lg' : 'text-black/50 hover:text-black'
                                         }`}>
                                         <tab.icon className="w-4 h-4" />{tab.label}
@@ -842,7 +842,7 @@ export default function UnitCoverage() {
                                                             if (isSelected) { setSelectedStudentId(null); setStudentUnitView([]); }
                                                             else { setSelectedStudentId(student.id); loadStudentUnitView(student.id); }
                                                         }}
-                                                            className={`w-full text-left px-6 py-4 transition-colors ${isSelected ? 'bg-maroon/5' : 'hover:bg-black/[0.02]'}`}>
+                                                            className={`w-full text-left px-3 sm:px-6 py-3 sm:py-4 transition-colors ${isSelected ? 'bg-maroon/5' : 'hover:bg-black/[0.02]'}`}>
                                                             <div className="flex items-center justify-between mb-2">
                                                                 <div className="flex items-center gap-3">
                                                                     <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black ${isSelected ? 'bg-maroon text-white' : 'bg-black/5 text-black/50'}`}>
@@ -871,7 +871,7 @@ export default function UnitCoverage() {
                                     {/* Student Unit Drawer */}
                                     <div className="xl:col-span-3 bg-white rounded-[2rem] border border-black/5 shadow-xl overflow-hidden">
                                         {!selectedStudentId ? (
-                                            <div className="flex flex-col items-center justify-center h-full p-16 text-center">
+                                            <div className="flex flex-col items-center justify-center h-full p-8 sm:p-16 text-center">
                                                 <UserCheck className="w-12 h-12 text-black/10 mb-4" />
                                                 <p className="text-[10px] font-black text-black/20 uppercase tracking-[0.25em]">Select a student to view and manage their unit coverage</p>
                                             </div>
@@ -891,19 +891,19 @@ export default function UnitCoverage() {
                                                         <X className="w-5 h-5" />
                                                     </button>
                                                 </div>
-                                                <div className="overflow-y-auto max-h-[580px]">
+                                                <div className="overflow-auto max-h-[580px]">
                                                     {studentUnitLoading ? (
                                                         <div className="flex justify-center p-12">
                                                             <div className="w-8 h-8 border-4 border-maroon border-t-transparent rounded-full animate-spin" />
                                                         </div>
                                                     ) : (
-                                                        <table className="w-full">
+                                                        <table className="w-full min-w-[460px]">
                                                             <thead>
                                                                 <tr className="bg-black/[0.015] border-b border-black/5">
-                                                                    <th className="px-5 py-3 text-left text-[9px] font-black text-black/40 uppercase tracking-widest">Unit / Topic</th>
-                                                                    <th className="px-5 py-3 text-center text-[9px] font-black text-black/40 uppercase tracking-widest">Status</th>
-                                                                    <th className="px-5 py-3 text-left text-[9px] font-black text-black/40 uppercase tracking-widest">Student Response</th>
-                                                                    <th className="px-5 py-3 text-center text-[9px] font-black text-black/40 uppercase tracking-widest">Action</th>
+                                                                    <th className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-left text-[9px] font-black text-black/40 uppercase tracking-widest">Unit / Topic</th>
+                                                                    <th className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center text-[9px] font-black text-black/40 uppercase tracking-widest">Status</th>
+                                                                    <th className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-left text-[9px] font-black text-black/40 uppercase tracking-widest">Student Response</th>
+                                                                    <th className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-center text-[9px] font-black text-black/40 uppercase tracking-widest">Action</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody className="divide-y divide-black/5">
@@ -979,11 +979,11 @@ export default function UnitCoverage() {
                                         <p className="text-[10px] text-black/40 font-bold uppercase">Click "Batch Mark" to cover a unit for multiple students at once</p>
                                     </div>
                                     <div className="overflow-x-auto">
-                                        <table className="w-full">
+                                        <table className="w-full min-w-[640px]">
                                             <thead>
                                                 <tr className="bg-black/[0.015] border-b border-black/5">
                                                     {['#', 'Unit / Topic', 'Lecturer', 'Duration', 'Students Covered', 'Action'].map(h => (
-                                                        <th key={h} className="px-6 py-4 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">{h}</th>
+                                                        <th key={h} className="px-3 sm:px-6 py-3 sm:py-4 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">{h}</th>
                                                     ))}
                                                 </tr>
                                             </thead>
@@ -998,12 +998,12 @@ export default function UnitCoverage() {
                                                         || null;
                                                     return (
                                                         <tr key={unit.id} className="hover:bg-black/[0.005] transition-colors">
-                                                            <td className="px-6 py-4 text-xs font-black text-black/30">{idx + 1}</td>
-                                                            <td className="px-6 py-4">
+                                                            <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs font-black text-black/30">{idx + 1}</td>
+                                                            <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                                 <p className="text-xs font-black text-black uppercase">{unit.name}</p>
                                                                 {unit.description && <p className="text-[9px] text-black/30 mt-0.5">{unit.description}</p>}
                                                             </td>
-                                                            <td className="px-6 py-4">
+                                                            <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                                 {lecturerName ? (
                                                                     <div className="flex items-center gap-2">
                                                                         <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black text-white flex-shrink-0"
@@ -1016,8 +1016,8 @@ export default function UnitCoverage() {
                                                                     <span className="text-[9px] text-black/20 italic">Unassigned</span>
                                                                 )}
                                                             </td>
-                                                            <td className="px-6 py-4 text-xs text-black/50 font-bold">{unit.expected_duration || '—'}</td>
-                                                            <td className="px-6 py-4">
+                                                            <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs text-black/50 font-bold">{unit.expected_duration || '—'}</td>
+                                                            <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                                 <div className="flex items-center gap-3">
                                                                     <div className="w-24 h-2 bg-black/5 rounded-full overflow-hidden">
                                                                         <div className={`h-full rounded-full transition-all duration-700 ${covPct >= 80 ? 'bg-green-500' : covPct >= 50 ? 'bg-amber-400' : 'bg-red-400'}`}
@@ -1026,7 +1026,7 @@ export default function UnitCoverage() {
                                                                     <span className="text-[10px] font-black text-black/50">{unit.students_covered_count}/{enrolledStudents.length}</span>
                                                                 </div>
                                                             </td>
-                                                            <td className="px-6 py-4">
+                                                            <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                                 <button onClick={() => handleOpenBatchModal(unit)}
                                                                     id={`btn-batch-${unit.id}`}
                                                                     className="bg-maroon text-white px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-maroon/90 transition-all shadow-sm">
@@ -1044,7 +1044,7 @@ export default function UnitCoverage() {
 
                             {/* ── TAB: ANALYTICS ─────────────────────────────────────────── */}
                             {activeTab === 'analytics' && (
-                                <div className="bg-white rounded-[2rem] border border-black/5 shadow-xl p-8 space-y-6">
+                                <div className="bg-white rounded-3xl sm:rounded-[2rem] border border-black/5 shadow-xl p-5 sm:p-8 space-y-6">
                                     <h3 className="text-sm font-black text-black uppercase">Coverage Analytics by Student</h3>
                                     {enrolledStudents.length === 0 ? (
                                         <p className="text-[10px] font-black text-black/20 uppercase text-center py-8">No students enrolled yet</p>
@@ -1111,7 +1111,7 @@ export default function UnitCoverage() {
                                             <div className="w-8 h-8 border-4 border-maroon border-t-transparent rounded-full animate-spin" />
                                         </div>
                                     ) : confirmations.filter(c => confirmationFilter === 'all' || c.response === confirmationFilter).length === 0 ? (
-                                        <div className="p-16 text-center">
+                                        <div className="p-8 sm:p-16 text-center">
                                             <MessageSquare className="w-10 h-10 text-black/10 mx-auto mb-4" />
                                             <p className="text-[10px] font-black text-black/20 uppercase tracking-[0.3em]">
                                                 {confirmations.length === 0
@@ -1172,7 +1172,7 @@ export default function UnitCoverage() {
                             )}
                         </>
                     ) : (
-                        <div className="bg-white p-16 rounded-[2rem] border border-black/5 shadow-xl text-center">
+                        <div className="bg-white p-8 sm:p-16 rounded-[2rem] border border-black/5 shadow-xl text-center">
                             <Layers className="w-10 h-10 text-black/10 mx-auto mb-4" />
                             <p className="text-[10px] font-black text-black/20 uppercase tracking-[0.3em]">Select a course to begin managing student coverage</p>
                         </div>
@@ -1185,8 +1185,8 @@ export default function UnitCoverage() {
             {/* ══════════════════════════════════════════════════════════════════ */}
             {isAdmin && (
                 <div className="space-y-6" id="coverage-report-view">
-                    <div className="flex items-center gap-3">
-                        <input value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Search course..." className="px-4 py-3 text-xs bg-white border border-black/10 rounded-2xl outline-none font-bold text-black shadow-sm w-64" />
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                        <input value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Search course..." className="px-4 py-3 text-xs bg-white border border-black/10 rounded-2xl outline-none font-bold text-black shadow-sm w-full sm:w-64" />
                         <select value={selectedDept} onChange={e => setSelectedDept(e.target.value)} className="px-4 py-3 text-[10px] font-black uppercase tracking-wider bg-white border border-black/10 rounded-2xl outline-none text-black shadow-sm">
                             <option value="">All Departments</option>
                             {departmentsList.map(d => <option key={d} value={d}>{d}</option>)}
@@ -1198,11 +1198,11 @@ export default function UnitCoverage() {
                             <h3 className="text-sm font-black text-black uppercase">Course Coverage Overview</h3>
                         </div>
                         <div className="overflow-x-auto">
-                            <table className="w-full">
+                            <table className="w-full min-w-[760px]">
                                 <thead>
                                     <tr className="bg-black/[0.015] border-b border-black/5">
                                         {['Course', 'Department', 'Total Units', 'Enrolled', 'Students w/ Coverage', 'Confirmations', 'Details'].map(h => (
-                                            <th key={h} className="px-6 py-4 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">{h}</th>
+                                            <th key={h} className="px-3 sm:px-6 py-3 sm:py-4 text-left text-[10px] font-black text-black/40 uppercase tracking-widest">{h}</th>
                                         ))}
                                     </tr>
                                 </thead>
@@ -1216,19 +1216,19 @@ export default function UnitCoverage() {
                                         })
                                         .map(item => (
                                             <tr key={item.course_id} className="hover:bg-black/[0.005] transition-colors">
-                                                <td className="px-6 py-4">
+                                                <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                     <p className="text-xs font-black text-black uppercase">{item.course_name}</p>
                                                     <p className="text-[9px] text-black/30 font-bold">{item.course_id}</p>
                                                 </td>
-                                                <td className="px-6 py-4 text-xs font-bold text-black/60">{item.department || '—'}</td>
-                                                <td className="px-6 py-4 text-xs font-black text-black">{item.total_units}</td>
-                                                <td className="px-6 py-4 text-xs font-black text-black">{item.enrolled_students}</td>
-                                                <td className="px-6 py-4">
+                                                <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs font-bold text-black/60">{item.department || '—'}</td>
+                                                <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs font-black text-black">{item.total_units}</td>
+                                                <td className="px-3 sm:px-6 py-3 sm:py-4 text-xs font-black text-black">{item.enrolled_students}</td>
+                                                <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                     <span className="inline-flex items-center gap-1 px-3 py-1 bg-maroon/5 border border-maroon/20 rounded-full text-maroon text-[9px] font-black uppercase">
                                                         {item.students_with_coverage} students
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-4">
+                                                <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                     {item.total_confirmations > 0 ? (
                                                         <button onClick={() => loadCommentsModalData(item.course_id, item.course_name)}
                                                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 border border-indigo-200 rounded-full text-indigo-700 text-[9px] font-black uppercase hover:bg-indigo-100 transition-colors">
@@ -1239,7 +1239,7 @@ export default function UnitCoverage() {
                                                         <span className="text-xs font-bold text-black/30">0</span>
                                                     )}
                                                 </td>
-                                                <td className="px-6 py-4">
+                                                <td className="px-3 sm:px-6 py-3 sm:py-4">
                                                     <button
                                                         onClick={() => openAdminDrillDown(item.course_id, item.course_name)}
                                                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-maroon/5 border border-maroon/20 rounded-full text-maroon text-[9px] font-black uppercase hover:bg-maroon hover:text-white transition-all"
@@ -1260,12 +1260,12 @@ export default function UnitCoverage() {
             {/* ── ADMIN COURSE DRILL-DOWN MODAL ───────────────────────────────── */}
             {/* ══════════════════════════════════════════════════════════════════ */}
             {showAdminDrillDown && adminDrillCourse && (
-                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+                    <div className="bg-white rounded-2xl sm:rounded-[2rem] shadow-2xl w-full max-w-6xl max-h-[94vh] sm:max-h-[92vh] flex flex-col overflow-hidden">
 
                         {/* Modal Header */}
-                        <div className="p-6 border-b border-black/5 flex items-center justify-between flex-shrink-0">
-                            <div className="flex items-center gap-3">
+                        <div className="p-4 sm:p-6 border-b border-black/5 flex items-center justify-between gap-2 flex-shrink-0">
+                            <div className="flex items-center gap-3 min-w-0">
                                 <div className="p-2.5 bg-maroon/10 rounded-xl">
                                     <Users className="w-5 h-5 text-maroon" />
                                 </div>
@@ -1281,17 +1281,17 @@ export default function UnitCoverage() {
                         </div>
 
                         {adminDrillLoading ? (
-                            <div className="flex justify-center items-center flex-1 p-16">
+                            <div className="flex justify-center items-center flex-1 p-8 sm:p-16">
                                 <div className="flex flex-col items-center gap-4">
                                     <div className="w-10 h-10 border-4 border-maroon border-t-transparent rounded-full animate-spin" />
                                     <p className="text-[10px] font-black text-black/30 uppercase tracking-widest">Loading Coverage Data...</p>
                                 </div>
                             </div>
                         ) : (
-                            <div className="flex flex-1 overflow-hidden">
+                            <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden">
 
                                 {/* Left: Student List */}
-                                <div className="w-72 flex-shrink-0 border-r border-black/5 flex flex-col">
+                                <div className="w-full md:w-72 flex-shrink-0 max-h-[36%] md:max-h-none border-b md:border-b-0 md:border-r border-black/5 flex flex-col min-h-0">
                                     <div className="p-4 border-b border-black/5">
                                         <div className="relative">
                                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-black/30" />
@@ -1344,9 +1344,9 @@ export default function UnitCoverage() {
                                 </div>
 
                                 {/* Right: Unit Coverage Detail */}
-                                <div className="flex-1 flex flex-col overflow-hidden">
+                                <div className="flex-1 flex flex-col overflow-hidden min-h-0">
                                     {!adminDrillSelectedStudent ? (
-                                        <div className="flex flex-col items-center justify-center flex-1 p-16 text-center">
+                                        <div className="flex flex-col items-center justify-center flex-1 p-8 sm:p-8 sm:p-16 text-center">
                                             <UserCheck className="w-12 h-12 text-black/10 mb-4" />
                                             <p className="text-[10px] font-black text-black/20 uppercase tracking-[0.25em]">Select a student to view their unit coverage</p>
                                             {/* Summary cards */}
@@ -1368,8 +1368,8 @@ export default function UnitCoverage() {
                                     ) : (
                                         <>
                                             {/* Student detail header */}
-                                            <div className="p-5 border-b border-black/5 flex items-center justify-between flex-shrink-0">
-                                                <div>
+                                            <div className="p-4 sm:p-5 border-b border-black/5 flex items-center justify-between gap-2 flex-shrink-0">
+                                                <div className="min-w-0">
                                                     <h3 className="text-sm font-black text-black uppercase">
                                                         {adminDrillStudents.find(s => s.id === adminDrillSelectedStudent)?.name}
                                                     </h3>
@@ -1391,17 +1391,17 @@ export default function UnitCoverage() {
                                             </div>
 
                                             {/* Unit table */}
-                                            <div className="flex-1 overflow-y-auto">
+                                            <div className="flex-1 overflow-auto">
                                                 {adminDrillStudentLoading ? (
                                                     <div className="flex justify-center p-12">
                                                         <div className="w-8 h-8 border-4 border-maroon border-t-transparent rounded-full animate-spin" />
                                                     </div>
                                                 ) : (
-                                                    <table className="w-full">
+                                                    <table className="w-full min-w-[560px]">
                                                         <thead className="sticky top-0 z-10">
                                                             <tr className="bg-white border-b border-black/5">
                                                                 {['#', 'Unit / Topic', 'Status', 'Date Covered', 'Trainer', 'Student Response'].map(h => (
-                                                                    <th key={h} className="px-5 py-3 text-left text-[9px] font-black text-black/40 uppercase tracking-widest">{h}</th>
+                                                                    <th key={h} className="px-2.5 sm:px-5 py-2.5 sm:py-3 text-left text-[9px] font-black text-black/40 uppercase tracking-widest">{h}</th>
                                                                 ))}
                                                             </tr>
                                                         </thead>
@@ -1413,25 +1413,25 @@ export default function UnitCoverage() {
                                                                     <tr key={unit.id} className={`transition-colors ${
                                                                         isCovered ? 'hover:bg-green-50/30' : 'hover:bg-black/[0.005]'
                                                                     }`}>
-                                                                        <td className="px-5 py-3.5 text-[9px] font-black text-black/30">{idx + 1}</td>
-                                                                        <td className="px-5 py-3.5">
+                                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5 text-[9px] font-black text-black/30">{idx + 1}</td>
+                                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5">
                                                                             <p className="text-xs font-black text-black uppercase">{unit.name}</p>
                                                                             {unit.expected_duration && <p className="text-[9px] text-black/30 mt-0.5"><Clock className="inline w-3 h-3 mr-1" />{unit.expected_duration}</p>}
                                                                         </td>
-                                                                        <td className="px-5 py-3.5">
+                                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5">
                                                                             {isCovered ? (
                                                                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-green-50 border border-green-200 rounded-full text-green-700 text-[9px] font-black uppercase">✅ Covered</span>
                                                                             ) : (
                                                                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-black/[0.03] border border-black/10 rounded-full text-black/40 text-[9px] font-black uppercase">⬜ Pending</span>
                                                                             )}
                                                                         </td>
-                                                                        <td className="px-5 py-3.5 text-[10px] text-black/50 font-bold">
+                                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5 text-[10px] text-black/50 font-bold">
                                                                             {isCovered ? unit.coverage_log.date_covered : '—'}
                                                                         </td>
-                                                                        <td className="px-5 py-3.5 text-[10px] text-black/60 font-bold">
+                                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5 text-[10px] text-black/60 font-bold">
                                                                             {isCovered ? unit.coverage_log.teacher_name : '—'}
                                                                         </td>
-                                                                        <td className="px-5 py-3.5">
+                                                                        <td className="px-2.5 sm:px-5 py-2.5 sm:py-3.5">
                                                                             {isCovered && conf ? (
                                                                                 <div className="space-y-1">
                                                                                     <span className={`inline-flex px-2.5 py-1 rounded-full text-[9px] font-black uppercase border ${
@@ -1470,8 +1470,8 @@ export default function UnitCoverage() {
             {/* ══════════════════════════════════════════════════════════════════ */}
             {showBatchModal && batchUnit && (
                 <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
-                        <div className="p-6 border-b border-black/5 flex items-center justify-between">
+                    <div className="bg-white rounded-2xl sm:rounded-[2rem] shadow-2xl w-full max-w-xl max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden">
+                        <div className="p-4 sm:p-6 border-b border-black/5 flex items-center justify-between gap-2">
                             <div>
                                 <h2 className="text-sm font-black text-black uppercase">Batch Mark Covered</h2>
                                 <p className="text-[10px] text-black/40 font-bold mt-0.5 uppercase">{batchUnit.name}</p>
@@ -1480,7 +1480,7 @@ export default function UnitCoverage() {
                         </div>
 
                         <form onSubmit={handleBatchMark} className="flex flex-col flex-1 overflow-hidden">
-                            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
                                 {/* Intake Filter */}
                                 <div className="flex items-center justify-between gap-2">
                                     <select value={batchIntakeFilter} onChange={e => setBatchIntakeFilter(e.target.value)}
@@ -1544,7 +1544,7 @@ export default function UnitCoverage() {
                                 </div>
                             </div>
 
-                            <div className="p-6 border-t border-black/5 flex gap-3">
+                            <div className="p-4 sm:p-6 border-t border-black/5 flex gap-3">
                                 <button type="button" onClick={() => setShowBatchModal(false)}
                                     className="flex-1 border border-black/10 text-black/50 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest">Cancel</button>
                                 <button type="submit" disabled={batchLoading || batchSelectedStudents.size === 0}
@@ -1577,7 +1577,7 @@ export default function UnitCoverage() {
                                     <div className="w-8 h-8 border-4 border-maroon border-t-transparent rounded-full animate-spin" />
                                 </div>
                             ) : commentsModalData.length === 0 ? (
-                                <div className="p-16 text-center">
+                                <div className="p-8 sm:p-16 text-center">
                                     <MessageSquare className="w-10 h-10 text-black/10 mx-auto mb-4" />
                                     <p className="text-[10px] font-black text-black/20 uppercase tracking-[0.3em]">No student responses for this course</p>
                                 </div>
@@ -1634,29 +1634,29 @@ export default function UnitCoverage() {
             {/* ── Manage Units Modal ─────────────────────────────────────────── */}
             {showManageUnitsModal && (
                 <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-                        <div className="p-6 border-b border-black/5 flex items-center justify-between">
+                    <div className="bg-white rounded-2xl sm:rounded-[2rem] shadow-2xl w-full max-w-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden">
+                        <div className="p-4 sm:p-6 border-b border-black/5 flex items-center justify-between">
                             <h2 className="text-sm font-black text-black uppercase">Manage Units</h2>
                             <button onClick={() => setShowManageUnitsModal(false)} className="p-2 hover:bg-black/5 rounded-xl text-black/40"><X className="w-5 h-5" /></button>
                         </div>
-                        <div className="flex-1 overflow-y-auto p-6 space-y-3">
+                        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
                             {units.map((u, idx) => (
-                                <div key={u.id} className="flex items-center gap-3 p-4 bg-black/[0.02] rounded-2xl border border-black/5">
+                                <div key={u.id} className="flex items-center gap-2 sm:gap-3 p-3 sm:p-4 bg-black/[0.02] rounded-2xl border border-black/5">
                                     <div className="flex flex-col gap-0.5">
                                         <button onClick={() => handleMoveUnit(idx, 'up')} disabled={idx === 0} className="text-black/30 hover:text-maroon disabled:opacity-20"><ChevronUp className="w-3.5 h-3.5" /></button>
                                         <button onClick={() => handleMoveUnit(idx, 'down')} disabled={idx === units.length - 1} className="text-black/30 hover:text-maroon disabled:opacity-20"><ChevronDown className="w-3.5 h-3.5" /></button>
                                     </div>
                                     {editingUnit?.id === u.id ? (
-                                        <form onSubmit={handleUpdateUnit} className="flex-1 flex items-center gap-2">
-                                            <input value={editingUnit.name} onChange={e => setEditingUnit(p => ({ ...p, name: e.target.value }))} className="flex-1 px-3 py-2 text-xs bg-white border border-maroon/30 rounded-xl outline-none font-black text-black" />
+                                        <form onSubmit={handleUpdateUnit} className="flex-1 flex flex-wrap items-center gap-2">
+                                            <input value={editingUnit.name} onChange={e => setEditingUnit(p => ({ ...p, name: e.target.value }))} className="flex-1 min-w-[120px] px-3 py-2 text-xs bg-white border border-maroon/30 rounded-xl outline-none font-black text-black" />
                                             <input value={editingUnit.expected_duration || ''} onChange={e => setEditingUnit(p => ({ ...p, expected_duration: e.target.value }))} placeholder="Duration" className="w-24 px-3 py-2 text-[10px] bg-white border border-black/10 rounded-xl outline-none text-black" />
                                             <button type="submit" className="bg-maroon text-white px-3 py-2 rounded-xl text-[10px] font-black uppercase"><Check className="w-3.5 h-3.5" /></button>
                                             <button type="button" onClick={() => setEditingUnit(null)} className="text-black/30 hover:text-black px-2 py-2 rounded-xl"><X className="w-3.5 h-3.5" /></button>
                                         </form>
                                     ) : (
-                                        <div className="flex-1 flex items-center justify-between">
-                                            <div>
-                                                <p className="text-xs font-black text-black uppercase">{u.name}</p>
+                                        <div className="flex-1 flex items-center justify-between gap-2 min-w-0">
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-black text-black uppercase break-words">{u.name}</p>
                                                 {u.expected_duration && <p className="text-[9px] text-black/30 mt-0.5">{u.expected_duration}</p>}
                                             </div>
                                             <div className="flex items-center gap-1">
@@ -1668,8 +1668,8 @@ export default function UnitCoverage() {
                                 </div>
                             ))}
                             {/* Add Unit */}
-                            <form onSubmit={handleAddUnit} className="flex items-center gap-2 p-4 bg-maroon/[0.02] rounded-2xl border border-maroon/10">
-                                <input value={newUnitForm.name} onChange={e => setNewUnitForm(p => ({ ...p, name: e.target.value }))} placeholder="New unit name..." className="flex-1 px-3 py-2 text-xs bg-white border border-black/10 rounded-xl outline-none font-medium text-black" />
+                            <form onSubmit={handleAddUnit} className="flex flex-wrap items-center gap-2 p-3 sm:p-4 bg-maroon/[0.02] rounded-2xl border border-maroon/10">
+                                <input value={newUnitForm.name} onChange={e => setNewUnitForm(p => ({ ...p, name: e.target.value }))} placeholder="New unit name..." className="flex-1 min-w-[140px] px-3 py-2 text-xs bg-white border border-black/10 rounded-xl outline-none font-medium text-black" />
                                 <input value={newUnitForm.expected_duration} onChange={e => setNewUnitForm(p => ({ ...p, expected_duration: e.target.value }))} placeholder="Duration" className="w-24 px-3 py-2 text-[10px] bg-white border border-black/10 rounded-xl outline-none text-black" />
                                 <button type="submit" className="bg-maroon text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase flex items-center gap-1 shadow"><Plus className="w-3.5 h-3.5" />Add</button>
                             </form>
@@ -1681,12 +1681,12 @@ export default function UnitCoverage() {
             {/* ── Student Confirmation Modal ─────────────────────────────────── */}
             {showConfirmationModal && (
                 <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-md">
-                        <div className="p-6 border-b border-black/5 flex items-center justify-between">
+                    <div className="bg-white rounded-3xl sm:rounded-[2rem] shadow-2xl w-full max-w-md">
+                        <div className="p-4 sm:p-6 border-b border-black/5 flex items-center justify-between">
                             <h2 className="text-sm font-black text-black uppercase">Was This Unit Taught?</h2>
                             <button onClick={() => setShowConfirmationModal(false)} className="p-2 hover:bg-black/5 rounded-xl text-black/40"><X className="w-5 h-5" /></button>
                         </div>
-                        <form onSubmit={handleConfirmSubmit} className="p-6 space-y-4">
+                        <form onSubmit={handleConfirmSubmit} className="p-4 sm:p-6 space-y-4">
                             <div className="grid grid-cols-3 gap-2">
                                 {['Yes', 'Partially', 'No'].map(opt => (
                                     <button key={opt} type="button" onClick={() => setConfirmationForm(f => ({ ...f, response: opt }))}
