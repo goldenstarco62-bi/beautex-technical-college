@@ -14,6 +14,18 @@ import html2canvas from 'html2canvas';
 
 // ── Grade helpers ─────────────────────────────────────────────────────────────
 
+// "N/A", a dash, or "not applicable" = unit covered but not examined. Such rows
+// count toward unit coverage and are excluded from every average.
+const NA_MARK = /^(n\/?a|n\.a\.?|—|–|-|not\s+applicable)$/i;
+const isNAMark = (v) => v === null || v === undefined || String(v).trim() === '' || NA_MARK.test(String(v).trim());
+// Shared/elective units (Business Skills, Communication Skills…) are not required
+// for the final exam; a student picks them in one stream only, or skips them.
+const isCommonUnit = (v) => v === true || v === 1 || v === '1' || v === 'true';
+const marksAverage = (units) => {
+    const nums = (units || []).map(u => parseFloat(u.marks)).filter(n => Number.isFinite(n));
+    return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null;
+};
+
 function calcGradeLabel(marks, thresholds) {
     const { distinction = 70, credit = 60, pass = 50 } = thresholds || {};
     if (marks >= distinction) return 'Distinction';
@@ -97,6 +109,13 @@ export default function UnitsCovered() {
     // Transcript state
     const [printTarget, setPrintTarget]   = useState(null); // { student, marks }
     const [viewTarget, setViewTarget]     = useState(null);
+
+    // Final exams (one per student per course) + the course's unit list for gating
+    const [finalExams, setFinalExams]     = useState([]);
+    const [transcriptUnits, setTranscriptUnits] = useState([]);
+    const [editingExam, setEditingExam]   = useState(false);
+    const [examValue, setExamValue]       = useState('');
+    const [savingExam, setSavingExam]     = useState(false);
 
     // Bulk transcript download state (admin/teacher)
     const [selectedTranscriptKeys, setSelectedTranscriptKeys] = useState(new Set()); // keys = `${studentId}|${courseId}`
@@ -192,7 +211,7 @@ export default function UnitsCovered() {
         setLoading(true);
         try {
             const studentId = user.student_id || user.id;
-            const [settingsRes, coursesRes, studentsRes, marksRes] = await Promise.all([
+            const [settingsRes, coursesRes, studentsRes, marksRes, examsRes] = await Promise.all([
                 settingsAPI.get().catch(() => ({ data: {} })),
                 coursesAPI.getAll().catch(() => ({ data: [] })),
                 canManage
@@ -201,6 +220,9 @@ export default function UnitsCovered() {
                         ? studentsAPI.getById(studentId).catch(() => ({ data: null }))
                         : Promise.resolve({ data: [] }),
                 studentUnitMarksAPI.getMarks(
+                    isStudent ? { student_id: studentId } : {}
+                ).catch(() => ({ data: [] })),
+                studentUnitMarksAPI.getFinalExams(
                     isStudent ? { student_id: studentId } : {}
                 ).catch(() => ({ data: [] })),
             ]);
@@ -217,6 +239,7 @@ export default function UnitsCovered() {
                 setStudents(Array.isArray(studentsRes?.data) ? studentsRes.data : []);
             }
             setMarks(Array.isArray(marksRes?.data) ? marksRes.data : []);
+            setFinalExams(Array.isArray(examsRes?.data) ? examsRes.data : []);
         } finally {
             setLoading(false);
         }
@@ -256,22 +279,27 @@ export default function UnitsCovered() {
         if (!canManage) return showToast('Unauthorized action.', 'error');
         if (!selectedCourse || !batchUnit) return showToast('Select a course and unit first.', 'error');
 
-        // Validate all entered marks before submitting
+        // Validate all entered marks before submitting (N/A allowed)
         const invalidEntries = Object.entries(batchMarks)
-            .filter(([, v]) => v !== '')
+            .filter(([, v]) => String(v ?? '').trim() !== '')
             .filter(([, v]) => {
-                const n = Number(v);
+                const raw = String(v).trim();
+                if (NA_MARK.test(raw)) return false;
+                const n = Number(raw);
                 return isNaN(n) || n < 0 || n > 100;
             });
         if (invalidEntries.length > 0) {
-            return showToast(`Invalid marks detected: all marks must be numbers between 0 and 100. Please correct ${invalidEntries.length} entr${invalidEntries.length === 1 ? 'y' : 'ies'} before saving.`, 'error');
+            return showToast(`Invalid marks detected: use numbers between 0 and 100, or N/A. Please correct ${invalidEntries.length} entr${invalidEntries.length === 1 ? 'y' : 'ies'} before saving.`, 'error');
         }
 
         const course = courses.find(c => c.id === selectedCourse);
         const lecturerToPass = course?.instructor || (isTeacher ? user?.name : undefined);
         const entries = Object.entries(batchMarks)
-            .filter(([, v]) => v !== '')
-            .map(([student_id, marksVal]) => ({ student_id, marks: Number(marksVal), lecturer: lecturerToPass }));
+            .filter(([, v]) => String(v ?? '').trim() !== '')
+            .map(([student_id, marksVal]) => {
+                const raw = String(marksVal).trim();
+                return { student_id, marks: NA_MARK.test(raw) ? 'N/A' : Number(raw), lecturer: lecturerToPass };
+            });
         if (entries.length === 0) return showToast('No marks entered.', 'error');
         try {
             setSubmittingBatch(true);
@@ -298,13 +326,15 @@ export default function UnitsCovered() {
     const handleSingleSubmit = async (e) => {
         e.preventDefault();
         if (!canManage) return showToast('Unauthorized action.', 'error');
-        // Client-side marks validation
-        const marksNum = Number(singleForm.marks);
-        if (singleForm.marks === '' || singleForm.marks === undefined) {
-            return showToast('Marks field is required.', 'error');
+        // Client-side marks validation (N/A allowed)
+        const raw = String(singleForm.marks ?? '').trim();
+        const isNA = NA_MARK.test(raw);
+        const marksNum = Number(raw);
+        if (!raw) {
+            return showToast('Marks field is required — enter 0-100, or N/A.', 'error');
         }
-        if (isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
-            return showToast('Marks must be a valid number between 0 and 100.', 'error');
+        if (!isNA && (isNaN(marksNum) || marksNum < 0 || marksNum > 100)) {
+            return showToast('Marks must be a valid number between 0 and 100, or N/A.', 'error');
         }
         try {
             const course = courses.find(c => c.id === singleForm.course_id);
@@ -312,6 +342,7 @@ export default function UnitsCovered() {
             const lecturerToPass = course?.instructor || (isTeacher ? user?.name : undefined);
             await studentUnitMarksAPI.saveMark({
                 ...singleForm,
+                marks: isNA ? 'N/A' : marksNum,
                 unit_name: unitObj?.name || editingMark?.unit_name || '',
                 lecturer: lecturerToPass
             });
@@ -329,7 +360,7 @@ export default function UnitsCovered() {
     const handleEditMark = (mark) => {
         if (!canManage) return showToast('Unauthorized action.', 'error');
         setEditingMark(mark);
-        setSingleForm({ student_id: mark.student_id, course_id: mark.course_id, unit_id: mark.unit_id, marks: mark.marks });
+        setSingleForm({ student_id: mark.student_id, course_id: mark.course_id, unit_id: mark.unit_id, marks: mark.marks === null || mark.marks === undefined ? 'N/A' : mark.marks });
         setShowModal(true);
     };
 
@@ -350,9 +381,14 @@ export default function UnitsCovered() {
     // ── Inline transcript mark + unit-name edit ───────────────────────────────
     const handleSaveTranscriptMark = async () => {
         if (!canManage || !editingTranscriptMark) return;
-        const marksNum = Number(transcriptEditValue);
-        if (transcriptEditValue === '' || isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
-            return showToast('Marks must be a number between 0 and 100.', 'error');
+        const raw = String(transcriptEditValue ?? '').trim();
+        const na = NA_MARK.test(raw);
+        const marksNum = Number(raw);
+        if (!raw) {
+            return showToast('Marks field is required — enter 0-100, or N/A.', 'error');
+        }
+        if (!na && (isNaN(marksNum) || marksNum < 0 || marksNum > 100)) {
+            return showToast('Marks must be a number between 0 and 100, or N/A.', 'error');
         }
         if (!transcriptEditUnitName.trim()) {
             return showToast('Module / Unit name cannot be empty.', 'error');
@@ -365,7 +401,7 @@ export default function UnitsCovered() {
                 course_id:  editingTranscriptMark.course_id,
                 unit_id:    editingTranscriptMark.unit_id,
                 unit_name:  editingTranscriptMark.original_unit_name,
-                marks:      marksNum,
+                marks:      na ? 'N/A' : marksNum,
             });
             // Save the unit name if it changed
             if (transcriptEditUnitName.trim() !== editingTranscriptMark.original_unit_name) {
@@ -420,7 +456,56 @@ export default function UnitsCovered() {
             return showToast("No completed academic records were found for the selected course (Missing Completion Date).", 'error');
         }
 
+        // Units gate the final exam: the exam unlocks once every course unit is marked.
+        setEditingExam(false);
+        setExamValue('');
+        courseUnitsAPI.getUnits(courseId)
+            .then(res => setTranscriptUnits(res?.data || []))
+            .catch(() => setTranscriptUnits([]));
+
         setViewTarget({ student, marks: studentMarks, courseId });
+    };
+
+    // ── Final exam helpers ─────────────────────────────────────────────────────
+    const examFor = (studentId, courseId) => finalExams.find(
+        e => String(e.student_id) === String(studentId) && String(e.course_id) === String(courseId)
+    ) || null;
+
+    // Certificate basis: the course transcript average and its final exam weigh 50/50.
+    const combineResult = (unitAvg, examMarks) =>
+        unitAvg === null || unitAvg === undefined || examMarks === null || examMarks === undefined
+            ? null
+            : Math.round(((unitAvg + parseFloat(examMarks)) / 2) * 10) / 10;
+
+    const handleSaveExam = async (studentId, courseId) => {
+        if (!canManage) return showToast('Unauthorized action.', 'error');
+        const n = Number(examValue);
+        if (examValue === '' || isNaN(n) || n < 0 || n > 100) {
+            return showToast('Final exam mark must be a number between 0 and 100.', 'error');
+        }
+        try {
+            setSavingExam(true);
+            const res = await studentUnitMarksAPI.saveFinalExam({ student_id: studentId, course_id: courseId, marks: n });
+            const row = res.data;
+            setFinalExams(prev => [
+                ...prev.filter(e => !(String(e.student_id) === String(studentId) && String(e.course_id) === String(courseId))),
+                row,
+            ]);
+            setEditingExam(false);
+            setExamValue('');
+            showToast('Final exam recorded.', 'success');
+        } catch (err) {
+            console.error(err);
+            const data = err.response?.data;
+            showToast(
+                data?.missing_units?.length
+                    ? `${data.error} Missing: ${data.missing_units.join(', ')}`
+                    : data?.error || 'Failed to save final exam.',
+                'error'
+            );
+        } finally {
+            setSavingExam(false);
+        }
     };
 
     const generateTranscriptPdf = async (student, studentMarks, customStyle) => {
@@ -465,6 +550,7 @@ export default function UnitsCovered() {
         setPrintTarget({
             student: { ...student, photoB64 },
             marks: studentMarks,
+            exams: finalExams.filter(e => String(e.student_id) === String(student.id)),
             logoB64,
             style: customStyle || null
         });
@@ -671,9 +757,18 @@ export default function UnitsCovered() {
         ownByCourse[cid].units.push(m);
     });
 
-    // Stats
-    const allMarsValues = filteredMarks.map(m => parseFloat(m.marks) || 0);
-    const avgMarks = allMarsValues.length > 0 ? Math.round(allMarsValues.reduce((a, b) => a + b, 0) / allMarsValues.length) : 0;
+    // Overall average for the student card: each course contributes its result
+    // (transcript average and final exam 50/50) once an exam exists.
+    const ownStudentId = user?.student_id || user?.id;
+    const ownCourseResults = Object.entries(ownByCourse).map(([cid, { units: cu }]) => {
+        const a = marksAverage(cu);
+        if (a === null) return null;
+        const ex = finalExams.find(e => String(e.student_id) === String(ownStudentId) && String(e.course_id) === String(cid));
+        return ex ? (a + parseFloat(ex.marks)) / 2 : a;
+    }).filter(v => v !== null);
+    const overallAvgWithExam = ownCourseResults.length > 0
+        ? Math.round(ownCourseResults.reduce((a, b) => a + b, 0) / ownCourseResults.length)
+        : 0;
 
     if (loading) return (
         <div className="flex items-center justify-center min-h-[60vh]">
@@ -778,10 +873,11 @@ export default function UnitsCovered() {
                         <div className="absolute top-0 right-0 p-6 opacity-[0.03]"><TrendingUp className="w-24 h-24 text-black" /></div>
                         <p className="text-black/40 text-[10px] font-black uppercase tracking-widest mb-2">Overall Average</p>
                         <div className="flex items-baseline gap-2">
-                            <span className="text-5xl font-black text-black">{avgMarks}%</span>
+                            <span className="text-5xl font-black text-black">{overallAvgWithExam}%</span>
                         </div>
+                        <p className="text-[9px] text-black/30 mt-1 font-bold uppercase tracking-wider">Transcript + final exam</p>
                         <div className="mt-6 h-1.5 w-full bg-black/5 rounded-full overflow-hidden">
-                            <div className="h-full bg-maroon transition-all duration-1000" style={{ width: `${avgMarks}%` }} />
+                            <div className="h-full bg-maroon transition-all duration-1000" style={{ width: `${overallAvgWithExam}%` }} />
                         </div>
                     </div>
                     <div className="bg-white p-8 rounded-[2.5rem] border border-black/5 shadow-2xl">
@@ -790,7 +886,7 @@ export default function UnitsCovered() {
                         <p className="text-[10px] text-black/30 mt-3 font-bold uppercase tracking-wider">Across all courses</p>
                     </div>
                     {(() => {
-                        const standing = calcGradeLabel(avgMarks, thresholds);
+                        const standing = calcGradeLabel(overallAvgWithExam, thresholds);
                         const standingStyles = {
                             Distinction: { bg: 'bg-green-50 border-green-200', text: 'text-green-700', sub: 'text-green-500' },
                             Credit:      { bg: 'bg-blue-50 border-blue-200',   text: 'text-blue-700',  sub: 'text-blue-500' },
@@ -884,7 +980,11 @@ export default function UnitsCovered() {
                         ) : (
                             <div className="divide-y divide-black/5 animate-in fade-in duration-300">
                                 {Object.entries(ownByCourse).map(([cid, { courseName, units: courseUnits }]) => {
-                                    const avg = Math.round(courseUnits.reduce((a, u) => a + parseFloat(u.marks || 0), 0) / courseUnits.length);
+                                    const rawAvg = marksAverage(courseUnits);
+                                    const avg = rawAvg === null ? null : Math.round(rawAvg);
+                                    const exam = examFor(user.student_id || user.id, cid);
+                                    const examMarks = exam ? parseFloat(exam.marks) : null;
+                                    const result = combineResult(avg, examMarks);
                                     return (
                                         <div key={cid} className="p-4 sm:p-6">
                                             <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-maroon/[0.02] border border-black/5 rounded-3xl px-6 py-5 gap-4">
@@ -912,7 +1012,9 @@ export default function UnitsCovered() {
                                                     >
                                                         <FileDown className="w-4 h-4" />
                                                     </button>
-                                                    <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} />
+                                                    {avg !== null
+                                                        ? <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} />
+                                                        : <span className="text-[9px] font-black uppercase tracking-wider text-black/30">N/A</span>}
                                                 </div>
                                             </div>
                                             <div className="mt-4 overflow-hidden border border-black/5 rounded-3xl shadow-sm">
@@ -932,10 +1034,14 @@ export default function UnitsCovered() {
                                                                     <p className="text-xs font-black text-black uppercase tracking-tight">{u.unit_name}</p>
                                                                 </td>
                                                                 <td className="px-6 py-4 text-center">
-                                                                    <span className="text-sm font-black text-black">{parseFloat(u.marks).toFixed(1)}%</span>
+                                                                    {isNAMark(u.marks)
+                                                                        ? <span className="text-sm font-black text-black/30">—</span>
+                                                                        : <span className="text-sm font-black text-black">{parseFloat(u.marks).toFixed(1)}%</span>}
                                                                 </td>
                                                                 <td className="px-6 py-4 text-center">
-                                                                    <GradeChip marks={parseFloat(u.marks).toFixed(0)} grade={u.grade} />
+                                                                    {isNAMark(u.marks)
+                                                                        ? <span className="text-[9px] font-black uppercase tracking-wider text-black/30">N/A</span>
+                                                                        : <GradeChip marks={parseFloat(u.marks).toFixed(0)} grade={u.grade} />}
                                                                 </td>
                                                                 <td className="px-6 py-4">
                                                                     <p className="text-[11px] font-bold text-black/50 uppercase">{u.lecturer || '—'}</p>
@@ -946,9 +1052,21 @@ export default function UnitsCovered() {
                                                     <tfoot>
                                                         <tr className="bg-black/[0.02] border-t-2 border-maroon/20 font-sans">
                                                             <td className="px-6 py-3.5 text-[10px] font-black text-black/40 uppercase tracking-widest">Course Average</td>
-                                                            <td className="px-6 py-3.5 text-center"><span className="text-xs font-black text-maroon">{avg}%</span></td>
-                                                            <td className="px-6 py-3.5 text-center"><GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} /></td>
+                                                            <td className="px-6 py-3.5 text-center"><span className="text-xs font-black text-maroon">{avg !== null ? `${avg}%` : '—'}</span></td>
+                                                            <td className="px-6 py-3.5 text-center">{avg !== null ? <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} /> : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">N/A</span>}</td>
                                                             <td />
+                                                        </tr>
+                                                        <tr className="bg-maroon/[0.05] border-t border-maroon/15 font-sans">
+                                                            <td className="px-6 py-3.5 text-[10px] font-black text-maroon uppercase tracking-widest">Final Exam</td>
+                                                            <td className="px-6 py-3.5 text-center"><span className="text-xs font-black text-black">{exam ? `${parseFloat(exam.marks).toFixed(1)}%` : '—'}</span></td>
+                                                            <td className="px-6 py-3.5 text-center">{exam ? <GradeChip marks={parseFloat(exam.marks).toFixed(0)} grade={exam.grade || calcGradeLabel(parseFloat(exam.marks), thresholds)} /> : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">Pending</span>}</td>
+                                                            <td><p className="text-[10px] font-bold text-black/40 uppercase">{exam?.examiner || ''}</p></td>
+                                                        </tr>
+                                                        <tr className="bg-maroon text-gold font-sans">
+                                                            <td className="px-6 py-3.5 text-[10px] font-black uppercase tracking-widest">Course Result</td>
+                                                            <td className="px-6 py-3.5 text-center"><span className="text-sm font-black">{result !== null ? `${result.toFixed(1)}%` : '—'}</span></td>
+                                                            <td className="px-6 py-3.5 text-center"><span className="text-[9px] font-black uppercase tracking-wider">{result !== null ? calcGradeLabel(result, thresholds) : 'Awaiting Exam'}</span></td>
+                                                            <td><p className="text-[8px] font-bold uppercase tracking-widest text-gold/70">Transcript + Final Exam (50/50)</p></td>
                                                         </tr>
                                                     </tfoot>
                                                 </table>
@@ -994,10 +1112,9 @@ export default function UnitsCovered() {
                                     <tbody className="divide-y divide-black/5 bg-white">
                                         {studentRows.map(row => (
                                             Object.values(row.courses).map(course => {
-                                                const avg = course.units.length > 0
-                                                    ? Math.round(course.units.reduce((a, u) => a + parseFloat(u.marks || 0), 0) / course.units.length)
-                                                    : 0;
-                                                const grade = calcGradeLabel(avg, thresholds);
+                                                const rawAvg = marksAverage(course.units);
+                                                const avg = rawAvg === null ? null : Math.round(rawAvg);
+                                                const grade = avg === null ? null : calcGradeLabel(avg, thresholds);
                                                 const rowKey = `${row.studentId}-${course.courseId}`;
                                                 const selKey = `${row.studentId}|${course.courseId}`;
                                                 const isSelected = selectedTranscriptKeys.has(selKey);
@@ -1048,10 +1165,12 @@ export default function UnitsCovered() {
                                                             })()}
                                                         </td>
                                                         <td className="px-6 py-5 text-center">
-                                                            <span className="text-sm font-black text-black">{avg}%</span>
+                                                            <span className="text-sm font-black text-black">{avg !== null ? `${avg}%` : '—'}</span>
                                                         </td>
                                                         <td className="px-6 py-5 text-center">
-                                                            <GradeChip marks={avg} grade={grade} />
+                                                            {avg !== null
+                                                                ? <GradeChip marks={avg} grade={grade} />
+                                                                : <span className="text-[9px] font-black uppercase tracking-wider text-black/25">N/A</span>}
                                                         </td>
                                                         <td className="px-6 py-5">
                                                             <div className="flex items-center justify-center gap-2">
@@ -1160,10 +1279,11 @@ export default function UnitsCovered() {
                                 <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Awarded Marks (%)</label>
                                 <div className="relative">
                                     <Award className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                    <input required type="number" min="0" max="100" placeholder="Enter score (0–100)"
+                                    <input required type="text" inputMode="decimal" placeholder="Score 0–100, or N/A"
                                         value={singleForm.marks} onChange={e => setSingleForm({ ...singleForm, marks: e.target.value })}
                                         className="w-full bg-gray-50/50 border border-gray-200 focus:border-maroon focus:ring-1 focus:ring-maroon focus:bg-white outline-none rounded-xl pl-11 pr-4 py-3 text-sm font-bold text-gray-800 transition-all placeholder:text-gray-300 placeholder:font-normal shadow-sm" />
                                 </div>
+                                <p className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Type N/A (or a dash) for a unit that was not examined — it counts as covered.</p>
                             </div>
 
                             {/* Warn if mark already exists */}
@@ -1178,7 +1298,7 @@ export default function UnitsCovered() {
                                 if (match && (!editingMark || String(editingMark.id) !== String(match.id))) {
                                     return (
                                         <div className="text-[10px] font-black text-amber-700 uppercase tracking-wider bg-amber-50/70 p-4 rounded-2xl border border-amber-200/50 leading-relaxed">
-                                            ⚠️ Warning: A mark of <span className="font-extrabold text-amber-800">{match.marks}%</span> is already recorded for this unit. Saving will overwrite the existing entry.
+                                            ⚠️ Warning: A mark of <span className="font-extrabold text-amber-800">{isNAMark(match.marks) ? 'N/A' : `${match.marks}%`}</span> is already recorded for this unit. Saving will overwrite the existing entry.
                                         </div>
                                     );
                                 }
@@ -1242,16 +1362,16 @@ export default function UnitsCovered() {
                                                     <p className="text-[9px] font-bold text-black/30">{student.id}</p>
                                                 </td>
                                                 <td className="py-5 text-center">
-                                                    <input type="number" min="0" max="100"
+                                                    <input type="text" inputMode="decimal"
                                                         value={batchMarks[student.id] ?? ''}
                                                         onChange={e => setBatchMarks({ ...batchMarks, [student.id]: e.target.value })}
-                                                        placeholder="—"
+                                                        placeholder="— or N/A"
                                                         className="w-24 bg-white border border-black/10 rounded-xl px-4 py-3 text-center text-sm font-black text-black" />
                                                 </td>
                                                 <td className="py-5 text-right">
                                                     {(() => {
                                                         const existingMark = marks.find(m => String(m.student_id) === String(student.id) && String(m.course_id) === String(selectedCourse) && String(m.unit_id) === String(batchUnit));
-                                                        if (batchMarks[student.id] !== '' && batchMarks[student.id] !== undefined) {
+                                                        if (String(batchMarks[student.id] ?? '').trim() !== '') {
                                                             return (
                                                                 <span className="text-[9px] font-black text-green-600 bg-green-50 px-3 py-1.5 rounded-full uppercase flex items-center gap-1 justify-end ml-auto w-fit">
                                                                     <CheckCircle className="w-3 h-3" /> Ready
@@ -1261,7 +1381,7 @@ export default function UnitsCovered() {
                                                         if (existingMark) {
                                                             return (
                                                                 <span className="text-[9px] font-black text-amber-600 bg-amber-50 px-3 py-1.5 rounded-full uppercase flex items-center gap-1 justify-end ml-auto w-fit">
-                                                                    Saved: {existingMark.marks}%
+                                                                    Saved: {isNAMark(existingMark.marks) ? 'N/A' : `${existingMark.marks}%`}
                                                                 </span>
                                                             );
                                                         }
@@ -1319,7 +1439,7 @@ export default function UnitsCovered() {
                                 >
                                     <FileDown className="w-5 h-5" />
                                 </button>
-                                <button onClick={() => { setViewTarget(null); setEditingTranscriptMark(null); setTranscriptEditValue(''); setTranscriptEditUnitName(''); }} className="p-2 hover:bg-maroon/5 rounded-full transition-colors">
+                                <button onClick={() => { setViewTarget(null); setEditingTranscriptMark(null); setTranscriptEditValue(''); setTranscriptEditUnitName(''); setEditingExam(false); setExamValue(''); }} className="p-2 hover:bg-maroon/5 rounded-full transition-colors">
                                     <X className="w-6 h-6 text-black/30" />
                                 </button>
                             </div>
@@ -1351,7 +1471,20 @@ export default function UnitsCovered() {
                                     <p className="text-center text-[10px] font-black text-black/20 uppercase tracking-widest py-12">No unit marks recorded for this student.</p>
                                 );
                                 return Object.entries(byCourse).map(([cid, { name, units: cu }]) => {
-                                    const avg = Math.round(cu.reduce((a, u) => a + parseFloat(u.marks || 0), 0) / cu.length);
+                                    const rawAvg = marksAverage(cu);
+                                    const avg = rawAvg === null ? null : Math.round(rawAvg);
+                                    const exam = examFor(viewTarget.student.id, cid);
+                                    const examMarks = exam ? parseFloat(exam.marks) : null;
+                                    const result = combineResult(avg, examMarks);
+                                    const markedNames = new Set(cu.map(u => String(u.unit_name || '').trim().toLowerCase()));
+                                    // Common units are optional: exclude them from the coverage requirement.
+                                    const requiredUnits = transcriptUnits.filter(u => !isCommonUnit(u.is_common));
+                                    const unitsTotal = requiredUnits.length;
+                                    const unitsCovered = requiredUnits.filter(u => markedNames.has(String(u.name || '').trim().toLowerCase())).length;
+                                    const unitsComplete = unitsTotal > 0 ? unitsCovered >= unitsTotal : cu.length > 0;
+                                    const missingUnits = requiredUnits
+                                        .map(u => String(u.name || '').trim())
+                                        .filter(name => name && !markedNames.has(name.toLowerCase()));
                                     return (
                                         <div key={cid} className="border overflow-hidden rounded-2xl border-black/8">
                                             <div className="flex items-center justify-between px-6 py-4 border-b bg-maroon/[0.04] border-black/8">
@@ -1359,7 +1492,18 @@ export default function UnitsCovered() {
                                                     <BookOpen className="w-4 h-4 text-maroon" />
                                                     <p className="text-sm font-black uppercase tracking-tight text-black">{name}</p>
                                                 </div>
-                                                <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} />
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-[8px] font-black uppercase tracking-widest text-black/30">Avg</span>
+                                                    {avg !== null
+                                                        ? <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} />
+                                                        : <span className="text-[9px] font-black uppercase tracking-wider text-black/30">N/A</span>}
+                                                    {result !== null && (
+                                                        <>
+                                                            <span className="text-[8px] font-black uppercase tracking-widest text-maroon/60">Result</span>
+                                                            <GradeChip marks={result} grade={calcGradeLabel(result, thresholds)} />
+                                                        </>
+                                                    )}
+                                                </div>
                                             </div>
                                             <table className="w-full">
                                                 <thead>
@@ -1399,24 +1543,26 @@ export default function UnitsCovered() {
                                                                 <td className="px-5 py-4 text-center">
                                                                     {isEditingThis ? (
                                                                         <input
-                                                                            type="number"
-                                                                            min="0"
-                                                                            max="100"
+                                                                            type="text"
                                                                             value={transcriptEditValue}
                                                                             onChange={e => setTranscriptEditValue(e.target.value)}
-                                                                            className="w-20 border border-maroon/40 rounded-xl px-2 py-1.5 text-center text-xs font-black text-black focus:outline-none focus:ring-1 focus:ring-maroon"
+                                                                            placeholder="0-100 or N/A"
+                                                                            className="w-24 border border-maroon/40 rounded-xl px-2 py-1.5 text-center text-xs font-black text-black focus:outline-none focus:ring-1 focus:ring-maroon"
                                                                         />
                                                                     ) : (
-                                                                        <span className="text-xs font-black text-black">{parseFloat(u.marks).toFixed(1)}%</span>
+                                                                        isNAMark(u.marks)
+                                                                            ? <span className="text-xs font-black text-black/30">—</span>
+                                                                            : <span className="text-xs font-black text-black">{parseFloat(u.marks).toFixed(1)}%</span>
                                                                     )}
                                                                 </td>
                                                                 <td className="px-5 py-4 text-center">
-                                                                    <GradeChip
-                                                                        marks={isEditingThis ? Number(transcriptEditValue) || 0 : parseFloat(u.marks).toFixed(0)}
-                                                                        grade={isEditingThis
-                                                                            ? calcGradeLabel(Number(transcriptEditValue) || 0, thresholds)
-                                                                            : (u.grade || calcGradeLabel(parseFloat(u.marks), thresholds))}
-                                                                    />
+                                                                    {isEditingThis
+                                                                        ? (isNAMark(transcriptEditValue)
+                                                                            ? <span className="text-[9px] font-black uppercase tracking-wider text-black/30">N/A</span>
+                                                                            : <GradeChip marks={Number(transcriptEditValue) || 0} grade={calcGradeLabel(Number(transcriptEditValue) || 0, thresholds)} />)
+                                                                        : (isNAMark(u.marks)
+                                                                            ? <span className="text-[9px] font-black uppercase tracking-wider text-black/30">N/A</span>
+                                                                            : <GradeChip marks={parseFloat(u.marks).toFixed(0)} grade={u.grade || calcGradeLabel(parseFloat(u.marks), thresholds)} />)}
                                                                 </td>
                                                                 <td className="px-5 py-4"><p className="text-[11px] font-bold text-black/50 uppercase">{u.lecturer || '—'}</p></td>
                                                                 {canManage && (
@@ -1447,7 +1593,7 @@ export default function UnitsCovered() {
                                                                                         course_id:          u.course_id,
                                                                                         original_unit_name: u.unit_name,
                                                                                     });
-                                                                                    setTranscriptEditValue(String(u.marks));
+                                                                                    setTranscriptEditValue(u.marks === null || u.marks === undefined ? 'N/A' : String(u.marks));
                                                                                     setTranscriptEditUnitName(u.unit_name || '');
                                                                                 }}
                                                                                 className="p-1.5 rounded-xl border border-maroon/10 text-maroon/50 hover:bg-maroon/5 hover:text-maroon transition-all"
@@ -1465,9 +1611,99 @@ export default function UnitsCovered() {
                                                 <tfoot>
                                                     <tr className="bg-black/[0.02] border-t-2 border-maroon/20">
                                                         <td className="px-5 py-3 text-[10px] font-black uppercase tracking-widest text-black/40">Course Average</td>
-                                                        <td className="px-5 py-3 text-center"><span className="text-xs font-black text-maroon">{avg}%</span></td>
-                                                        <td className="px-5 py-3 text-center"><GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} /></td>
+                                                        <td className="px-5 py-3 text-center"><span className="text-xs font-black text-maroon">{avg !== null ? `${avg}%` : '—'}</span></td>
+                                                        <td className="px-5 py-3 text-center">{avg !== null ? <GradeChip marks={avg} grade={calcGradeLabel(avg, thresholds)} /> : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">N/A</span>}</td>
                                                         <td />
+                                                        {canManage && <td />}
+                                                    </tr>
+                                                    <tr className="bg-maroon/[0.05] border-t border-maroon/15">
+                                                        <td className="px-5 py-3">
+                                                            <p className="text-[10px] font-black uppercase tracking-widest text-maroon">Final Exam</p>
+                                                            {!exam && (
+                                                                <p className="text-[8px] font-bold uppercase tracking-wider text-black/35 mt-0.5">
+                                                                    {unitsTotal === 0
+                                                                        ? 'All units must be covered first'
+                                                                        : unitsComplete
+                                                                            ? `${unitsCovered}/${unitsTotal} units covered`
+                                                                            : `${unitsCovered}/${unitsTotal} covered · missing: ${missingUnits.join(', ')}`}
+                                                                </p>
+                                                            )}
+                                                        </td>
+                                                        <td className="px-5 py-3 text-center">
+                                                            {editingExam ? (
+                                                                <input
+                                                                    type="number"
+                                                                    min="0"
+                                                                    max="100"
+                                                                    value={examValue}
+                                                                    onChange={e => setExamValue(e.target.value)}
+                                                                    className="w-20 border border-maroon/40 rounded-xl px-2 py-1.5 text-center text-xs font-black text-black focus:outline-none focus:ring-1 focus:ring-maroon"
+                                                                />
+                                                            ) : exam ? (
+                                                                <span className="text-xs font-black text-black">{parseFloat(exam.marks).toFixed(1)}%</span>
+                                                            ) : (
+                                                                <span className="text-xs font-black text-black/25">&mdash;</span>
+                                                            )}
+                                                        </td>
+                                                        <td className="px-5 py-3 text-center">
+                                                            {exam
+                                                                ? <GradeChip marks={parseFloat(exam.marks).toFixed(0)} grade={exam.grade || calcGradeLabel(parseFloat(exam.marks), thresholds)} />
+                                                                : <span className="text-[9px] font-bold uppercase tracking-wider text-black/25">Pending</span>}
+                                                        </td>
+                                                        <td className="px-5 py-3"><p className="text-[11px] font-bold text-black/50 uppercase">{exam?.examiner || '—'}</p></td>
+                                                        {canManage && (
+                                                            <td className="px-5 py-3 text-center">
+                                                                {editingExam ? (
+                                                                    <div className="flex items-center justify-center gap-1.5">
+                                                                        <button
+                                                                            onClick={() => handleSaveExam(viewTarget.student.id, cid)}
+                                                                            disabled={savingExam}
+                                                                            className="px-3 py-1.5 bg-green-600 text-white rounded-xl text-[9px] font-black uppercase tracking-wider hover:bg-green-700 disabled:opacity-50 transition-all"
+                                                                        >
+                                                                            {savingExam ? '…' : 'Save'}
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() => { setEditingExam(false); setExamValue(''); }}
+                                                                            disabled={savingExam}
+                                                                            className="px-3 py-1.5 bg-black/5 text-black/50 rounded-xl text-[9px] font-black uppercase tracking-wider hover:bg-black/10 disabled:opacity-50 transition-all"
+                                                                        >
+                                                                            Cancel
+                                                                        </button>
+                                                                    </div>
+                                                                ) : exam ? (
+                                                                    <button
+                                                                        onClick={() => { setEditingExam(true); setExamValue(String(exam.marks)); }}
+                                                                        className="p-1.5 rounded-xl border border-maroon/10 text-maroon/50 hover:bg-maroon/5 hover:text-maroon transition-all"
+                                                                        title="Edit Final Exam"
+                                                                    >
+                                                                        <Edit className="w-3.5 h-3.5" />
+                                                                    </button>
+                                                                ) : (
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            if (!unitsComplete) {
+                                                                                showToast(missingUnits.length
+                                                                                    ? `Record marks first for: ${missingUnits.join(', ')}`
+                                                                                    : `Record marks for all ${unitsTotal} course units first (${unitsCovered}/${unitsTotal} covered).`, 'error');
+                                                                                return;
+                                                                            }
+                                                                            setEditingExam(true);
+                                                                            setExamValue('');
+                                                                        }}
+                                                                        className={`p-1.5 rounded-xl border transition-all ${unitsComplete ? 'border-maroon/20 text-maroon hover:bg-maroon/5' : 'border-black/10 text-black/20 cursor-not-allowed'}`}
+                                                                        title={unitsComplete ? 'Record Final Exam' : 'All units must be covered first'}
+                                                                    >
+                                                                        <Plus className="w-3.5 h-3.5" />
+                                                                    </button>
+                                                                )}
+                                                            </td>
+                                                        )}
+                                                    </tr>
+                                                    <tr className="bg-maroon text-gold">
+                                                        <td className="px-5 py-3.5 text-[10px] font-black uppercase tracking-widest">Course Result</td>
+                                                        <td className="px-5 py-3.5 text-center"><span className="text-sm font-black">{result !== null ? `${result.toFixed(1)}%` : '—'}</span></td>
+                                                        <td className="px-5 py-3.5 text-center"><span className="text-[9px] font-black uppercase tracking-wider">{result !== null ? calcGradeLabel(result, thresholds) : 'Awaiting Exam'}</span></td>
+                                                        <td className="px-5 py-3.5"><p className="text-[8px] font-bold uppercase tracking-widest text-gold/70">Transcript + Final Exam (50/50)</p></td>
                                                         {canManage && <td />}
                                                     </tr>
                                                 </tfoot>
@@ -1602,15 +1838,27 @@ export default function UnitsCovered() {
                             {(() => {
                                 const s = printTarget.student;
                                 const allMarks = printTarget.marks;
-                                const overallAvg = allMarks.length > 0
-                                    ? Math.round(allMarks.reduce((a, m) => a + parseFloat(m.marks || 0), 0) / allMarks.length)
-                                    : 0;
-                                const overallGrade = calcGradeLabel(overallAvg, thresholds);
                                 const byCourse = {};
                                 allMarks.forEach(m => {
                                     if (!byCourse[m.course_id]) byCourse[m.course_id] = { name: m.course_name || m.course_id, units: [] };
                                     byCourse[m.course_id].units.push(m);
                                 });
+                                const examByCourse = {};
+                                (printTarget.exams || []).forEach(e => { examByCourse[String(e.course_id)] = e; });
+
+                                const unitsAverage = (units) => marksAverage(units);
+                                const courseResultOf = (cid, units) => {
+                                    const base = unitsAverage(units);
+                                    const ex = examByCourse[String(cid)];
+                                    return base !== null && ex ? (base + parseFloat(ex.marks)) / 2 : null;
+                                };
+                                const courseFinals = Object.entries(byCourse)
+                                    .map(([cid, { units }]) => courseResultOf(cid, units) ?? unitsAverage(units))
+                                    .filter(v => v !== null);
+                                const overallAvg = courseFinals.length > 0
+                                    ? Math.round(courseFinals.reduce((a, b) => a + b, 0) / courseFinals.length)
+                                    : 0;
+                                const overallGrade = calcGradeLabel(overallAvg, thresholds);
                                 const gradeColors = { Distinction: '#166534', Credit: '#1e40af', Pass: '#92400e', Fail: '#991b1b' };
                                 const gradeBg    = { Distinction: '#f0fdf4', Credit: '#eff6ff', Pass: '#fffbeb', Fail: '#fef2f2' };
                                 const randSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -1718,13 +1966,18 @@ export default function UnitsCovered() {
                                             {/* PER-COURSE ACADEMIC TABLES */}
                                             <div style={{ position: 'relative', zIndex: 1 }}>
                                                 {Object.entries(byCourse).map(([cid, { name, units: cu }]) => {
-                                                    const courseAvg = Math.round(cu.reduce((a, u) => a + parseFloat(u.marks || 0), 0) / cu.length);
-                                                    const courseGrade = calcGradeLabel(courseAvg, thresholds);
+                                                    const rawCourseAvg = unitsAverage(cu);
+                                                    const courseAvg = rawCourseAvg === null ? null : Math.round(rawCourseAvg);
+                                                    const courseGrade = courseAvg === null ? 'N/A' : calcGradeLabel(courseAvg, thresholds);
+                                                    const exam = examByCourse[String(cid)];
+                                                    const rawResult = courseResultOf(cid, cu);
+                                                    const courseResult = rawResult !== null ? Math.round(rawResult * 10) / 10 : null;
+                                                    const courseResultGrade = courseResult !== null ? calcGradeLabel(courseResult, thresholds) : null;
                                                     return (
                                                         <div key={cid} style={{ marginBottom: '16px' }}>
                                                             <div style={{ background: '#800000', padding: '6px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderRadius: '5px 5px 0 0', gap: '10px' }}>
                                                                 <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.1em', wordBreak: 'break-word', overflowWrap: 'break-word', flex: 1, minWidth: 0 }}>{name}</div>
-                                                                <div style={{ fontSize: '8px', fontWeight: 700, color: '#c8a84b', background: 'rgba(200,168,75,0.15)', padding: '2px 8px', borderRadius: '3px', flexShrink: 0, whiteSpace: 'nowrap' }}>Course Avg: {courseAvg}% &middot; {courseGrade}</div>
+                                                                <div style={{ fontSize: '8px', fontWeight: 700, color: '#c8a84b', background: 'rgba(200,168,75,0.15)', padding: '2px 8px', borderRadius: '3px', flexShrink: 0, whiteSpace: 'nowrap' }}>Course Avg: {courseAvg !== null ? `${courseAvg}% · ${courseGrade}` : 'N/A'}{courseResult !== null ? ` | Result: ${courseResult}% · ${courseResultGrade}` : ''}</div>
                                                             </div>
                                                             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px' }}>
                                                                 <thead>
@@ -1736,21 +1989,41 @@ export default function UnitsCovered() {
                                                                 </thead>
                                                                 <tbody>
                                                                     {cu.map((u, idx) => {
-                                                                        const g = u.grade || calcGradeLabel(parseFloat(u.marks), thresholds);
-                                                                        const gc = gradeColors[g] || '#555555';
-                                                                        const gbg = gradeBg[g] || '#f9f9f9';
+                                                                        const naRow = isNAMark(u.marks);
+                                                                        const g = naRow ? 'N/A' : (u.grade || calcGradeLabel(parseFloat(u.marks), thresholds));
+                                                                        const gc = gradeColors[g] || '#6b7280';
+                                                                        const gbg = gradeBg[g] || '#f9fafb';
                                                                         const rowBg = idx % 2 === 0 ? '#ffffff' : '#fdf8f0';
                                                                         return (
                                                                             <tr key={idx} style={{ background: rowBg, borderBottom: '1px solid #f0e8d5' }}>
                                                                                 <td style={{ padding: '8px 12px', fontWeight: 600, color: '#1a1a1a', verticalAlign: 'middle', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.4 }}>{u.unit_name}</td>
-                                                                                <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: '#1a1a1a', verticalAlign: 'middle', width: '75px' }}>{parseFloat(u.marks).toFixed(1)}%</td>
+                                                                                <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: naRow ? '#9ca3af' : '#1a1a1a', verticalAlign: 'middle', width: '75px' }}>{naRow ? '\u2014' : `${parseFloat(u.marks).toFixed(1)}%`}</td>
                                                                                 <td style={{ padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle', width: '105px' }}>
                                                                                     <span style={{ background: gbg, color: gc, fontWeight: 800, fontSize: '8px', padding: '2px 8px', borderRadius: '10px', border: `1px solid ${gc}33`, display: 'inline-block', whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{g}</span>
                                                                                 </td>
                                                                             </tr>
                                                                         );
                                                                     })}
+                                                                    {exam && (() => {
+                                                                        const eg = exam.grade || calcGradeLabel(parseFloat(exam.marks), thresholds);
+                                                                        return (
+                                                                            <tr style={{ background: '#f3e9d2', borderBottom: '1px solid #e8d5a3' }}>
+                                                                                <td style={{ padding: '8px 12px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.04em', fontSize: '9px', verticalAlign: 'middle' }}>Final Exam</td>
+                                                                                <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 900, color: '#800000', verticalAlign: 'middle', width: '75px' }}>{parseFloat(exam.marks).toFixed(1)}%</td>
+                                                                                <td style={{ padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle', width: '105px' }}>
+                                                                                    <span style={{ background: '#fff', color: '#800000', fontWeight: 800, fontSize: '8px', padding: '2px 8px', borderRadius: '10px', border: '1px solid #80000033', display: 'inline-block', whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{eg}</span>
+                                                                                </td>
+                                                                            </tr>
+                                                                        );
+                                                                    })()}
                                                                 </tbody>
+                                                                <tfoot>
+                                                                    <tr style={{ background: '#800000' }}>
+                                                                        <td style={{ padding: '7px 12px', fontSize: '8.5px', fontWeight: 800, color: '#c8a84b', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Course Result (Transcript + Final Exam)</td>
+                                                                        <td style={{ padding: '7px 12px', textAlign: 'center', fontSize: '10px', fontWeight: 900, color: '#ffffff', width: '75px' }}>{courseResult !== null ? `${courseResult.toFixed(1)}%` : '\u2014'}</td>
+                                                                        <td style={{ padding: '7px 12px', textAlign: 'center', fontSize: '8.5px', fontWeight: 900, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.05em', width: '105px' }}>{courseResultGrade || 'Awaiting Exam'}</td>
+                                                                    </tr>
+                                                                </tfoot>
                                                             </table>
                                                         </div>
                                                     );
@@ -1760,7 +2033,7 @@ export default function UnitsCovered() {
                                             {/* OVERALL PERFORMANCE SUMMARY */}
                                             <div style={{ position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '10px', margin: '18px 0 16px' }}>
                                                 {[
-                                                    { label: 'Overall Average',  value: `${overallAvg}%`, sub: 'All Units Combined' },
+                                                    { label: 'Overall Average',  value: `${overallAvg}%`, sub: 'Transcript + Final Exams' },
                                                     { label: 'Final Grade',      value: overallGrade,     sub: 'Competency Level' },
                                                     { label: 'Units Completed',  value: String(allMarks.length),  sub: 'Across All Courses' },
                                                     { label: 'Programme Status', value: overallAvg >= (thresholds.pass || 50) ? 'PASSED' : 'IN PROGRESS', sub: overallAvg >= (thresholds.pass || 50) ? 'Eligible for Certificate' : 'Continuing Studies' },

@@ -175,7 +175,7 @@ export async function getDb() {
 let isInitializing = false;
 // Bump this whenever a new migration block is added below — the version gate
 // then re-runs the full (idempotent) migration sweep once on next boot.
-const SCHEMA_MIGRATION_VERSION = 'pg-2026-11-26-01';
+const SCHEMA_MIGRATION_VERSION = 'pg-2026-12-01-02';
 
 export async function initializeDatabase() {
     if (isInitializing) return;
@@ -909,8 +909,8 @@ async function runPostgresMigrations(database) {
                 course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
                 unit_id INTEGER NOT NULL REFERENCES course_units(id) ON DELETE CASCADE,
                 unit_name TEXT NOT NULL,
-                marks DECIMAL NOT NULL,
-                grade TEXT NOT NULL CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
+                marks REAL,
+                grade TEXT CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
                 lecturer TEXT,
                 recorded_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -918,9 +918,35 @@ async function runPostgresMigrations(database) {
                 UNIQUE(student_id, course_id, unit_id)
             )
         `);
+        // N/A marks (unit not examined) are stored as NULL: excluded from averages,
+        // still counted as covered. Relax the original NOT NULL constraints.
+        await database.query('ALTER TABLE student_unit_marks ALTER COLUMN marks DROP NOT NULL').catch(() => {});
+        await database.query('ALTER TABLE student_unit_marks ALTER COLUMN grade DROP NOT NULL').catch(() => {});
         console.log('✅ student_unit_marks table ensured (PostgreSQL)');
     } catch (e) {
         console.warn('⚠️ student_unit_marks migration warning (PostgreSQL):', e.message);
+    }
+
+    // Migration: Course Final Exams (one exam per student per course, unlocked after
+    // every course unit has a mark). Certificate grading averages this with the units.
+    try {
+        await database.query(`
+            CREATE TABLE IF NOT EXISTS course_final_exams (
+                id SERIAL PRIMARY KEY,
+                student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+                course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+                marks REAL NOT NULL,
+                grade TEXT NOT NULL CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
+                examiner TEXT,
+                recorded_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(student_id, course_id)
+            )
+        `);
+        console.log('✅ course_final_exams table ensured (PostgreSQL)');
+    } catch (e) {
+        console.warn('⚠️ course_final_exams migration warning (PostgreSQL):', e.message);
     }
 
     // ── Unit Coverage Tracking Tables (PostgreSQL) ────────────────────────────
@@ -2119,8 +2145,8 @@ async function runSqliteMigrations(database) {
                 course_id TEXT NOT NULL,
                 unit_id INTEGER NOT NULL,
                 unit_name TEXT NOT NULL,
-                marks REAL NOT NULL,
-                grade TEXT NOT NULL CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
+                marks REAL,
+                grade TEXT CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
                 lecturer TEXT,
                 recorded_date DATETIME DEFAULT CURRENT_TIMESTAMP,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -2131,9 +2157,66 @@ async function runSqliteMigrations(database) {
                 UNIQUE(student_id, course_id, unit_id)
             )
         `);
+        // N/A support: older SQLite files declared NOT NULL. SQLite cannot drop it
+        // in place, so rebuild the table once when the constraint is still present.
+        const suCols = await query('PRAGMA table_info(student_unit_marks)').catch(() => []);
+        const marksCol = (suCols || []).find(c => c.name === 'marks');
+        if (marksCol && Number(marksCol.notnull) === 1) {
+            await database.exec(`
+                BEGIN;
+                CREATE TABLE student_unit_marks_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    student_id TEXT NOT NULL,
+                    course_id TEXT NOT NULL,
+                    unit_id INTEGER NOT NULL,
+                    unit_name TEXT NOT NULL,
+                    marks REAL,
+                    grade TEXT CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
+                    lecturer TEXT,
+                    recorded_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+                    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+                    FOREIGN KEY (unit_id) REFERENCES course_units(id) ON DELETE CASCADE,
+                    UNIQUE(student_id, course_id, unit_id)
+                );
+                INSERT INTO student_unit_marks_new
+                    SELECT id, student_id, course_id, unit_id, unit_name, marks, grade, lecturer, recorded_date, created_at, updated_at
+                    FROM student_unit_marks;
+                DROP TABLE student_unit_marks;
+                ALTER TABLE student_unit_marks_new RENAME TO student_unit_marks;
+                COMMIT;
+            `);
+            console.log('✅ student_unit_marks rebuilt to allow N/A marks (SQLite)');
+        }
         console.log('✅ student_unit_marks table ensured (SQLite)');
     } catch (e) {
         console.warn('⚠️ student_unit_marks migration warning (SQLite):', e.message);
+    }
+
+    // Migration: Course Final Exams (one exam per student per course, unlocked after
+    // every course unit has a mark). Certificate grading averages this with the units.
+    try {
+        await database.run(`
+            CREATE TABLE IF NOT EXISTS course_final_exams (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id TEXT NOT NULL,
+                course_id TEXT NOT NULL,
+                marks REAL NOT NULL,
+                grade TEXT NOT NULL CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
+                examiner TEXT,
+                recorded_date DATETIME DEFAULT CURRENT_TIMESTAMP,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+                FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+                UNIQUE(student_id, course_id)
+            )
+        `);
+        console.log('✅ course_final_exams table ensured (SQLite)');
+    } catch (e) {
+        console.warn('⚠️ course_final_exams migration warning (SQLite):', e.message);
     }
 
     // ── Unit Coverage Tracking Tables (SQLite) ────────────────────────────────

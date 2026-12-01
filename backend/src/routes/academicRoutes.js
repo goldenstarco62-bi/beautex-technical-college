@@ -103,6 +103,8 @@ router.delete('/courses/:courseId/units/:unitId', authenticateToken, authorizeRo
 
 // ── Student Unit Marks (competency-based grading) ─────────────────────────────
 router.get('/student-unit-marks', authenticateToken, studentUnitMarksController.getStudentUnitMarks);
+router.get('/student-unit-marks/final-exams', authenticateToken, studentUnitMarksController.getFinalExams);
+router.post('/student-unit-marks/final-exams', authenticateToken, authorizeRoles('teacher', 'admin', 'superadmin'), studentUnitMarksController.saveFinalExam);
 router.post('/student-unit-marks/batch', authenticateToken, authorizeRoles('teacher', 'admin', 'superadmin'), studentUnitMarksController.batchSaveUnitMarks);
 router.post('/student-unit-marks', authenticateToken, authorizeRoles('teacher', 'admin', 'superadmin'), studentUnitMarksController.saveStudentUnitMark);
 router.delete('/student-unit-marks/:id', authenticateToken, authorizeRoles('teacher', 'admin', 'superadmin'), studentUnitMarksController.deleteStudentUnitMark);

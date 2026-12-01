@@ -1,10 +1,23 @@
 import { query, run, queryOne } from '../config/database.js';
 import { parseCoursesField } from '../utils/courseParser.js';
 import { getGradeScale, gradeFor } from '../utils/grading.js';
+import { computeCourseResult } from '../utils/finalGrade.js';
 
 // ─── Grade Calculation Helpers ──────────────────────────────────────────────
 // Boundaries live in system_settings and are resolved by utils/grading.js so
 // manual and batch entry grade identically.
+
+// "N/A", a dash, or "not applicable" records a unit without a mark: stored as
+// NULL, counted as covered for the final-exam gate, excluded from averages.
+const NA_MARK = /^(n\/?a|n\.a\.?|—|–|-|not\s+applicable)$/i;
+function parseMarkInput(raw, scale) {
+    const s = String(raw ?? '').trim();
+    if (!s) return null;
+    if (NA_MARK.test(s)) return { invalid: false, marks: null, grade: null };
+    const n = parseFloat(s);
+    if (!Number.isFinite(n) || n < 0 || n > 100) return { invalid: true };
+    return { invalid: false, marks: n, grade: gradeFor(n, scale) };
+}
 
 // Helper to get allowed course IDs for a teacher
 async function getTeacherAllowedCourseIds(req) {
@@ -184,9 +197,13 @@ export async function saveStudentUnitMark(req, res) {
             return res.status(400).json({ error: 'student_id, course_id, unit_id and marks are required' });
         }
 
-        const marksNum = parseFloat(marks);
-        if (isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
-            return res.status(400).json({ error: 'marks must be a number between 0 and 100' });
+        const scale = await getGradeScale();
+        const parsed = parseMarkInput(marks, scale);
+        if (!parsed) {
+            return res.status(400).json({ error: 'marks is required — enter 0-100, or N/A' });
+        }
+        if (parsed.invalid) {
+            return res.status(400).json({ error: 'marks must be a number between 0 and 100, or N/A' });
         }
 
         // Verify teacher course permission
@@ -218,8 +235,8 @@ export async function saveStudentUnitMark(req, res) {
         const unit = await resolveCourseUnit(course_id, unit_id, unit_name);
         if (!unit) return res.status(404).json({ error: 'Unit not found for this course' });
 
-        const scale = await getGradeScale();
-        const grade = gradeFor(marksNum, scale);
+        const marksValue = parsed.marks;
+        const grade = parsed.grade;
 
         // Resolve lecturer: prefer explicit, else trainer assigned to unit, else course instructor
         let recLecturer = lecturer || null;
@@ -255,7 +272,7 @@ export async function saveStudentUnitMark(req, res) {
                     SET marks = ?, grade = ?, unit_name = ?, lecturer = ?,
                         recorded_date = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
                  WHERE id = ?`,
-                [marksNum, grade, unit.name, recLecturer, existing.id]
+                [marksValue, grade, unit.name, recLecturer, existing.id]
             );
             const updated = await queryOne('SELECT * FROM student_unit_marks WHERE id = ?', [existing.id]);
             return res.json(updated);
@@ -265,7 +282,7 @@ export async function saveStudentUnitMark(req, res) {
             `INSERT INTO student_unit_marks
                 (student_id, course_id, unit_id, unit_name, marks, grade, lecturer)
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [student_id, course_id, unit.id, unit.name, marksNum, grade, recLecturer]
+            [student_id, course_id, unit.id, unit.name, marksValue, grade, recLecturer]
         );
         const created = await queryOne('SELECT * FROM student_unit_marks WHERE id = ?', [result.lastID]);
         res.status(201).json(created);
@@ -365,10 +382,11 @@ export async function batchSaveUnitMarks(req, res) {
                     if (!enrolledStudentIds.has(normalizedSid) && !registeredStudentIds.has(normalizedSid)) continue;
                 }
 
-                const marksNum = parseFloat(marks);
-                if (isNaN(marksNum) || marksNum < 0 || marksNum > 100) continue;
+                const parsed = parseMarkInput(marks, scale);
+                if (!parsed || parsed.invalid) continue;
 
-                const grade       = gradeFor(marksNum, scale);
+                const marksValue = parsed.marks;
+                const grade      = parsed.grade;
                 const recLecturer = lecturer || defaultLecturer;
 
                 const existingId = existingMap.get(normalizedSid);
@@ -379,14 +397,14 @@ export async function batchSaveUnitMarks(req, res) {
                             SET marks = ?, grade = ?, unit_name = ?, lecturer = ?,
                                 recorded_date = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
                          WHERE id = ?`,
-                        [marksNum, grade, unit.name, recLecturer, existingId]
+                        [marksValue, grade, unit.name, recLecturer, existingId]
                     );
                 } else {
                     await run(
                         `INSERT INTO student_unit_marks
                             (student_id, course_id, unit_id, unit_name, marks, grade, lecturer)
                          VALUES (?, ?, ?, ?, ?, ?, ?)`,
-                        [student_id, course_id, unit.id, unit.name, marksNum, grade, recLecturer]
+                        [student_id, course_id, unit.id, unit.name, marksValue, grade, recLecturer]
                     );
                 }
                 saved++;
@@ -401,6 +419,144 @@ export async function batchSaveUnitMarks(req, res) {
     } catch (error) {
         console.error('batchSaveUnitMarks error:', error);
         res.status(500).json({ error: 'Failed to batch save unit marks' });
+    }
+}
+
+// ─── GET /api/student-unit-marks/final-exams ─────────────────────────────────
+
+/**
+ * Returns recorded final exams. Filters: ?student_id=... &course_id=...
+ * Students only see their own; teachers only courses they teach.
+ */
+export async function getFinalExams(req, res) {
+    try {
+        const userRole = (req.user?.role || '').toLowerCase();
+        const isStudent = userRole === 'student';
+
+        let { student_id, course_id } = req.query;
+        if (isStudent) student_id = req.user.student_id || req.user.id;
+
+        const conditions = [];
+        const params = [];
+
+        if (student_id) { conditions.push('e.student_id = ?'); params.push(student_id); }
+
+        const allowedCourses = await getTeacherAllowedCourseIds(req);
+        if (allowedCourses !== null) {
+            if (allowedCourses.length === 0) return res.json([]);
+            if (course_id) {
+                if (!allowedCourses.includes(course_id)) return res.json([]);
+                conditions.push('e.course_id = ?');
+                params.push(course_id);
+            } else {
+                conditions.push(`e.course_id IN (${allowedCourses.map(() => '?').join(',')})`);
+                params.push(...allowedCourses);
+            }
+        } else if (course_id) {
+            conditions.push('e.course_id = ?');
+            params.push(course_id);
+        }
+
+        const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+        const rows = await query(
+            `SELECT e.*, s.name AS student_name, c.name AS course_name
+             FROM course_final_exams e
+             LEFT JOIN students s ON s.id = e.student_id
+             LEFT JOIN courses c ON c.id = e.course_id
+             ${where}
+             ORDER BY e.course_id, s.name`,
+            params
+        );
+        res.json(rows);
+    } catch (error) {
+        console.error('getFinalExams error:', error);
+        res.status(500).json({ error: 'Failed to fetch final exams' });
+    }
+}
+
+// ─── POST /api/student-unit-marks/final-exams ────────────────────────────────
+
+/**
+ * Upsert a student's final exam for a course.
+ * Body: { student_id, course_id, marks, examiner? }
+ * Locked until every course unit has a mark recorded for the student.
+ */
+export async function saveFinalExam(req, res) {
+    try {
+        const { student_id, course_id } = req.body;
+        const marks = req.body.marks;
+
+        if (!student_id || !course_id || marks === undefined || marks === null || marks === '') {
+            return res.status(400).json({ error: 'student_id, course_id and marks are required' });
+        }
+
+        const marksNum = parseFloat(marks);
+        if (isNaN(marksNum) || marksNum < 0 || marksNum > 100) {
+            return res.status(400).json({ error: 'marks must be a number between 0 and 100' });
+        }
+
+        const allowedCourses = await getTeacherAllowedCourseIds(req);
+        if (allowedCourses !== null) {
+            if (!allowedCourses.includes(course_id)) {
+                return res.status(403).json({ error: 'You are not authorized to record marks for this course' });
+            }
+            const student = await queryOne('SELECT course FROM students WHERE id = ?', [student_id]);
+            if (!student) return res.status(404).json({ error: 'Student not found' });
+
+            const sCourses = parseCoursesField(student.course).map(c => c.toLowerCase().trim());
+            const courseObj = await queryOne('SELECT id, name FROM courses WHERE id = ?', [course_id]);
+            const courseNameLower = (courseObj?.name || '').toLowerCase().trim();
+            const courseIdLower = String(course_id || '').toLowerCase().trim();
+            const isEnrolled = sCourses.includes(courseNameLower) ||
+                               sCourses.includes(courseIdLower) ||
+                               sCourses.some(sc => sc.includes(courseNameLower) || courseNameLower.includes(sc));
+            if (!courseObj || !isEnrolled) {
+                return res.status(400).json({ error: 'Student is not enrolled in this course' });
+            }
+        }
+
+        // Final exam only opens once all of the course's required units are covered
+        // (shared/common electives are optional and excluded).
+        const result = await computeCourseResult(student_id, course_id);
+        if (!result.units_complete) {
+            return res.status(409).json({
+                error: `Final exam is locked until all required course units are covered (${result.units_marked}/${result.units_total} required units marked).`,
+                units_marked: result.units_marked,
+                units_total: result.units_total,
+                missing_units: result.missing_units,
+            });
+        }
+
+        const scale = await getGradeScale();
+        const grade = gradeFor(marksNum, scale);
+        const examiner = req.body.examiner || req.user?.name || null;
+
+        const existing = await queryOne(
+            'SELECT id FROM course_final_exams WHERE student_id = ? AND course_id = ?',
+            [student_id, course_id]
+        );
+
+        if (existing) {
+            await run(
+                `UPDATE course_final_exams
+                 SET marks = ?, grade = ?, examiner = COALESCE(?, examiner),
+                     recorded_date = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = ?`,
+                [marksNum, grade, examiner, existing.id]
+            );
+            const updated = await queryOne('SELECT * FROM course_final_exams WHERE id = ?', [existing.id]);
+            return res.json(updated);
+        }
+
+        const created = await run(
+            'INSERT INTO course_final_exams (student_id, course_id, marks, grade, examiner) VALUES (?, ?, ?, ?, ?)',
+            [student_id, course_id, marksNum, grade, examiner]
+        );
+        const row = await queryOne('SELECT * FROM course_final_exams WHERE id = ?', [created.lastID]);
+        res.status(201).json(row);
+    } catch (error) {
+        console.error('saveFinalExam error:', error);
+        res.status(500).json({ error: 'Failed to save final exam' });
     }
 }
 

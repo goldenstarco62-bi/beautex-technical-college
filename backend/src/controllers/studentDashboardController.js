@@ -139,7 +139,7 @@ async function getStudentDashboardSQL(req, res, studentId) {
              FROM student_unit_marks sum
              LEFT JOIN students s ON sum.student_id = s.id
              LEFT JOIN courses c ON sum.course_id = c.id
-             WHERE sum.student_id = ?
+             WHERE sum.student_id = ? AND sum.marks IS NOT NULL
              ORDER BY sum.id DESC`,
             [studentId]
         ).catch(() => []),

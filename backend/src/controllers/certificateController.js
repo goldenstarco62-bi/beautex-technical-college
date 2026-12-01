@@ -1,5 +1,6 @@
 import { query, queryOne, run, withTransaction } from '../config/database.js';
 import logger from '../utils/logger.js';
+import { loadGradingContext, programmeResultFromContext } from '../utils/finalGrade.js';
 
 const isPostgres = () => !!process.env.DATABASE_URL?.trim();
 const TEMPLATE_VERSION = 'bttc-cert-2026-10-15-01';
@@ -152,6 +153,7 @@ export async function getEligibleStudents(req, res) {
         }
 
         const result = [];
+        const gradingCtx = await loadGradingContext();
         for (const s of students) {
             const ids = linkMap.get(String(s.id)) || [];
             let coursesList = ids.map(id => maps.byId.get(id)).filter(Boolean);
@@ -163,6 +165,9 @@ export async function getEligibleStudents(req, res) {
                 const category = categoryOf(course);
                 const key = `${s.id}::${course.id}`;
                 const existing = issued.find(c => String(c.student_id) === String(s.id) && String(c.programme_id ?? '') === String(course.id));
+                // Grade from Units Covered: transcript average + final exam, or the
+                // mean of a diploma's stream results (Cosmetology → its two streams).
+                const computed = programmeResultFromContext(s.id, course, gradingCtx);
                 result.push({
                     student_id: s.id,
                     admission_number: s.id,
@@ -176,7 +181,9 @@ export async function getEligibleStudents(req, res) {
                     course_name: qualificationTitle(course.name, category),
                     already_issued: issuedKey.has(key),
                     certificate_number: existing ? existing.certificate_number : null,
-                    grade: existing ? existing.grade : null
+                    grade: existing ? existing.grade : null,
+                    computed_grade: computed.programme_grade,
+                    computed_average: computed.programme_average
                 });
             }
         }
@@ -242,6 +249,12 @@ export async function issueCertificate(req, res) {
         const issuedBy = req.user?.email || req.user?.id || null;
         const issuedByName = req.user?.name || null;
 
+        // Pre-fill the award grade from Units Covered (transcript + final exam).
+        // Admins can still correct it afterwards through updateCertificate.
+        const gradingCtx = await loadGradingContext();
+        const computed = programmeResultFromContext(student.id, course, gradingCtx);
+        const awardGrade = computed.programme_grade;
+
         const record = await withTransaction(async () => {
             const nowIso = new Date().toISOString();
 
@@ -255,10 +268,10 @@ export async function issueCertificate(req, res) {
                 await run(
                     `UPDATE certificates
                         SET status = 'Issued', student_name = ?, course_name = ?, category = ?,
-                            completion_date = ?, award_date = ?, template_version = ?,
+                            completion_date = ?, award_date = ?, grade = ?, template_version = ?,
                             issued_by = ?, issued_by_name = ?, revoked_at = NULL, revoke_reason = NULL, updated_at = ?
                       WHERE id = ?`,
-                    [student.name, courseName, category, completionDate, finalAwardDate, TEMPLATE_VERSION,
+                    [student.name, courseName, category, completionDate, finalAwardDate, awardGrade, TEMPLATE_VERSION,
                      issuedBy, issuedByName, nowIso, prior.id]
                 );
                 return await queryOne('SELECT * FROM certificates WHERE id = ?', [prior.id]);
@@ -274,10 +287,10 @@ export async function issueCertificate(req, res) {
             const insertResult = await run(
                 `INSERT INTO certificates
                     (certificate_number, student_id, programme_id, category, student_name, course_name,
-                     admission_number, completion_date, award_date, status, template_version, issued_by, issued_by_name)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Issued', ?, ?, ?)`,
+                     admission_number, completion_date, award_date, grade, status, template_version, issued_by, issued_by_name)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Issued', ?, ?, ?)`,
                 [number, student.id, course.id, category, student.name, courseName,
-                 student.id, completionDate, finalAwardDate, TEMPLATE_VERSION, issuedBy, issuedByName]
+                 student.id, completionDate, finalAwardDate, awardGrade, TEMPLATE_VERSION, issuedBy, issuedByName]
             );
             const id = insertResult.lastID || insertResult.lastInsertRowid;
             return await queryOne('SELECT * FROM certificates WHERE id = ?', [id]);

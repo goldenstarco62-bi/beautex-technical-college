@@ -542,7 +542,7 @@ export async function getCourseUnits(req, res) {
 
         // Primary: new program_units -> global_units (with trainer info)
         let units = await query(
-            `SELECT gu.id, gu.unit_code AS code, gu.unit_name AS name, gu.description, gu.status,
+            `SELECT gu.id, gu.unit_code AS code, gu.unit_name AS name, gu.description, gu.status, gu.is_common,
                     pu.id AS assignment_id,
                     tua.faculty_id AS trainer_id,
                     f.name AS trainer_name, f.email AS trainer_email

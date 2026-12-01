@@ -585,6 +585,8 @@ export const studentUnitMarksAPI = {
     saveMark: (data) => api.post('student-unit-marks', data),
     batchSave: (data) => api.post('student-unit-marks/batch', data),
     deleteMark: (id) => api.delete(`student-unit-marks/${id}`),
+    getFinalExams: (params) => api.get('student-unit-marks/final-exams', { params }),
+    saveFinalExam: (data) => api.post('student-unit-marks/final-exams', data),
 };
 
 // ── Unit Coverage Tracking API ────────────────────────────────────────────────

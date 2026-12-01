@@ -670,7 +670,7 @@ export default function Certificates() {
             category: row.category,
             awardDate: row.award_date || row.completion_date,
             certificateNumber: row.certificate_number || null,
-            grade: row.grade || ''
+            grade: row.grade || row.computed_grade || ''
         };
     }
 
@@ -690,7 +690,7 @@ export default function Certificates() {
         setBusy(true);
         try {
             const { data } = await certificatesAPI.issue({ student_id: preview.studentId, programme_id: preview.programmeId });
-            const newData = { ...preview.data, certificateNumber: data.certificate_number, awardDate: data.award_date };
+            const newData = { ...preview.data, certificateNumber: data.certificate_number, awardDate: data.award_date, grade: data.grade || preview.data.grade };
             setPreview({ ...preview, data: newData, issued: true, certificateNumber: data.certificate_number, record: data });
             notify(`Certificate issued: ${data.certificate_number}`, 'success');
             load(); // refresh eligibility state
@@ -1232,6 +1232,7 @@ export default function Certificates() {
                                                 <th className="py-3 px-3">Admission</th>
                                                 <th className="py-3 px-3">Qualification</th>
                                                 <th className="py-3 px-3">Category</th>
+                                                <th className="py-3 px-3">Award Grade</th>
                                                 <th className="py-3 px-3">Status</th>
                                                 <th className="py-3 px-3 text-right">Action</th>
                                             </tr>
@@ -1243,6 +1244,11 @@ export default function Certificates() {
                                                     <td className="py-3 px-3 text-[11px] font-bold text-black/50">{s.admission_number}</td>
                                                     <td className="py-3 px-3 text-[11px] font-bold text-black/70">{s.course_name}</td>
                                                     <td className="py-3 px-3"><span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${s.category === 'Diploma' ? 'bg-maroon text-gold' : 'bg-gold/20 text-maroon'}`}>{s.category}</span></td>
+                                                    <td className="py-3 px-3">
+                                                        {(s.grade || s.computed_grade)
+                                                            ? <span className="text-[10px] font-black text-maroon uppercase">{s.grade || s.computed_grade}{s.computed_average != null && !s.already_issued ? <span className="text-black/40 font-bold normal-case"> · {s.computed_average}%</span> : null}</span>
+                                                            : <span className="text-[10px] font-bold text-black/30">Pending exams</span>}
+                                                    </td>
                                                     <td className="py-3 px-3">{s.already_issued ? <span className="text-[10px] font-black text-emerald-600 uppercase">Issued · {s.certificate_number}</span> : <span className="text-[10px] font-black text-amber-600 uppercase">Ready</span>}</td>
                                                     <td className="py-3 px-3 text-right">
                                                         <button onClick={() => openPreview(s)} className="px-3 py-1.5 rounded-lg bg-maroon text-gold text-[10px] font-black uppercase tracking-wider hover:bg-elite-maroon inline-flex items-center gap-1"><FileCheck2 className="w-3.5 h-3.5" /> Preview</button>

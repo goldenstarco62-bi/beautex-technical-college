@@ -197,13 +197,27 @@ CREATE TABLE IF NOT EXISTS student_unit_marks (
   course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
   unit_id INTEGER NOT NULL REFERENCES course_units(id) ON DELETE CASCADE,
   unit_name TEXT NOT NULL,
-  marks DECIMAL NOT NULL,
-  grade TEXT NOT NULL CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
+  marks REAL,
+  grade TEXT CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
   lecturer TEXT,
   recorded_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(student_id, course_id, unit_id)
+);
+
+-- One final exam per student per course (unlocked after every course unit has a mark)
+CREATE TABLE IF NOT EXISTS course_final_exams (
+  id SERIAL PRIMARY KEY,
+  student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  marks REAL NOT NULL,
+  grade TEXT NOT NULL CHECK(grade IN ('Distinction', 'Credit', 'Pass', 'Fail')),
+  examiner TEXT,
+  recorded_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(student_id, course_id)
 );
 
 
