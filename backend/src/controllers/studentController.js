@@ -117,6 +117,33 @@ const STUDENT_ID_REFERENCES = [
 // Escape user input before embedding in a RegExp (Mongo $regex injection guard).
 const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// DATE columns come back from Postgres as JS Dates at local midnight; JSON
+// would then serialize them as UTC instants that can fall on the previous
+// day and are rejected by <input type="date">. Expose them as YYYY-MM-DD.
+const DATE_COLUMNS = ['enrolled_date', 'completion_date', 'dob'];
+
+const toDateOnly = (value) => {
+    if (value == null || value === '') return null;
+    if (value instanceof Date) {
+        if (isNaN(value.getTime())) return null;
+        const y = value.getFullYear();
+        const m = String(value.getMonth() + 1).padStart(2, '0');
+        const d = String(value.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    const match = String(value).match(/^(\d{4}-\d{2}-\d{2})/);
+    return match ? match[1] : null;
+};
+
+const serializeStudentDates = (student) => {
+    if (!student) return student;
+    const out = { ...student };
+    for (const key of DATE_COLUMNS) {
+        if (key in out) out[key] = toDateOnly(out[key]);
+    }
+    return out;
+};
+
 // Helper to parse faculty courses list robustly
 function parseFacultyCourses(coursesField) {
     return parseCoursesField(coursesField);
@@ -153,7 +180,7 @@ export async function getAllStudents(req, res) {
                 if (!linkMap.has(l.student_id)) linkMap.set(l.student_id, []);
                 linkMap.get(l.student_id).push(l.programme_id);
             }
-            return res.json(students.map(s => ({ ...s, course: parseCoursesField(s.course), programme_ids: linkMap.get(s.id) || [] })));
+            return res.json(students.map(s => ({ ...serializeStudentDates(s), course: parseCoursesField(s.course), programme_ids: linkMap.get(s.id) || [] })));
         }
 
         // Teachers see students in their courses
@@ -212,7 +239,7 @@ export async function getAllStudents(req, res) {
             let filteredStudents = students.filter(s => {
                 const sCourses = parseCourse(s.course);
                 return sCourses.some(sc => allTutorCourses.includes(sc));
-            }).map(s => ({ ...s, course: parseCoursesField(s.course) }));
+            }).map(s => ({ ...serializeStudentDates(s), course: parseCoursesField(s.course) }));
 
             if (limit) {
                 filteredStudents = filteredStudents.slice(0, limit);
@@ -231,7 +258,7 @@ export async function getAllStudents(req, res) {
                 return res.json(students.map(s => ({ ...s, course: Array.isArray(s.course) ? s.course : [s.course].filter(Boolean) })));
             }
             const students = await query('SELECT * FROM students WHERE LOWER(email) = LOWER(?)', [userEmail]);
-            return res.json(students.map(s => ({ ...s, course: parseCoursesField(s.course) })));
+            return res.json(students.map(s => ({ ...serializeStudentDates(s), course: parseCoursesField(s.course) })));
         }
 
         res.json([]);
@@ -308,7 +335,7 @@ export async function getStudent(req, res) {
         }
 
         res.json({
-            ...student,
+            ...serializeStudentDates(student),
             course: typeof student.course === 'string' && student.course.startsWith('[') ? JSON.parse(student.course) : [student.course].filter(Boolean),
             programme_ids: (await query('SELECT programme_id FROM student_programmes WHERE student_id = ?', [student.id])).map(r => r.programme_id)
         });
@@ -637,6 +664,11 @@ export async function updateStudent(req, res) {
         const fields = Object.keys(req.body).filter(k => allowedFields.includes(k));
         const updatedAt = new Date().toISOString();
 
+        // The edit form submits cleared date inputs as '' — Postgres rejects that
+        // for DATE columns ("invalid input syntax for type date") while createStudent
+        // already normalizes the same way. programme_id '' would also break its FK.
+        const dateFields = new Set(DATE_COLUMNS);
+
         // Phase 1: Update the non-PK fields (if any)
         if (fields.length > 0) {
             const setClause = fields.map(f => `${f} = ?`).join(', ');
@@ -646,6 +678,12 @@ export async function updateStudent(req, res) {
                 }
                 if (f === 'email') {
                     return newEmail;
+                }
+                if (dateFields.has(f)) {
+                    return toDateOnly(req.body[f]);
+                }
+                if (f === 'programme_id' && req.body[f] === '') {
+                    return null;
                 }
                 return req.body[f];
             });

@@ -259,11 +259,26 @@ export default function Students() {
     const handleEdit = (student) => {
         setEditingStudent(student);
         const mainId = student.programme_id != null ? String(student.programme_id) : '';
+        // Dates should arrive as YYYY-MM-DD; fall back to local calendar
+        // components for any full timestamp so the day never shifts.
+        const toDateInput = (v) => {
+            if (!v) return '';
+            const s = String(v);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            const d = new Date(s);
+            if (isNaN(d.getTime())) return '';
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${d.getFullYear()}-${m}-${day}`;
+        };
         setFormData({
             ...student,
             course: Array.isArray(student.course) ? student.course : [student.course].filter(Boolean),
             programme_id: mainId,
-            additional_programme_ids: (student.programme_ids || []).map(String).filter(id => id && id !== mainId)
+            additional_programme_ids: (student.programme_ids || []).map(String).filter(id => id && id !== mainId),
+            dob: toDateInput(student.dob),
+            enrolled_date: toDateInput(student.enrolled_date),
+            completion_date: toDateInput(student.completion_date)
         });
         setShowModal(true);
     };
