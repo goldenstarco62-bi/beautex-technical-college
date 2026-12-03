@@ -633,10 +633,55 @@ export default function UnitsCovered() {
                 const pdf     = new jsPDF('p', 'mm', 'a4');
                 const pw      = pdf.internal.pageSize.getWidth();
                 const ph      = pdf.internal.pageSize.getHeight();
+                const pagePx  = Math.floor(canvas.width * ph / pw);
                 const imgData = canvas.toDataURL('image/png');
-                const ratio   = canvas.height / canvas.width;
-                pdf.addImage(imgData, 'PNG', 0, 0, pw, Math.min(pw * ratio, ph));
-                
+
+                const renderSlice = (srcCanvas, y, h, pageIndex, totalPages) => {
+                    const pageCanvas = document.createElement('canvas');
+                    pageCanvas.width = srcCanvas.width;
+                    pageCanvas.height = h;
+                    pageCanvas.getContext('2d').drawImage(srcCanvas, 0, y, srcCanvas.width, h, 0, 0, srcCanvas.width, h);
+                    pdf.addImage(pageCanvas.toDataURL('image/png'), 'PNG', 0, 0, pw, h * pw / srcCanvas.width);
+                    if (pageIndex > 0) {
+                        // Continuation pages carry no footer bar, so stamp a discreet label
+                        pdf.setFontSize(6);
+                        pdf.setTextColor(128, 0, 0);
+                        pdf.text(`Beautex Technical Training College  ·  Page ${pageIndex + 1} of ${totalPages}`, pw / 2, ph - 3, { align: 'center' });
+                    }
+                };
+
+                if (canvas.height <= pagePx + 2) {
+                    pdf.addImage(imgData, 'PNG', 0, 0, pw, canvas.height * pw / canvas.width);
+                } else if (canvas.height <= pagePx * 1.12) {
+                    // Fit on one A4 page with a barely-perceptible uniform shrink
+                    const scaledW = pw * (pagePx / canvas.height);
+                    pdf.addImage(imgData, 'PNG', (pw - scaledW) / 2, 0, scaledW, ph);
+                } else {
+                    // Slice across pages at section boundaries so no row is cut in half
+                    const elRect = element.getBoundingClientRect();
+                    const pxPerCss = canvas.width / element.offsetWidth;
+                    const safeCuts = Array.from(element.querySelectorAll('[data-page-safe]'))
+                        .map(el => Math.round((el.getBoundingClientRect().bottom - elRect.top) * pxPerCss))
+                        .filter(v => v > 60 && v < canvas.height - 10)
+                        .sort((a, b) => a - b);
+                    const cuts = [];
+                    let start = 0;
+                    while (start < canvas.height - 2) {
+                        const limit = start + pagePx;
+                        let end = canvas.height;
+                        if (limit < canvas.height) {
+                            const candidates = safeCuts.filter(v => v > start + 120 && v <= limit);
+                            end = candidates.length ? candidates[candidates.length - 1] : limit;
+                        }
+                        cuts.push([start, end - start]);
+                        start = end;
+                    }
+                    cuts.forEach(([y, h], i) => {
+                        if (i > 0) pdf.addPage();
+                        renderSlice(canvas, y, h, i, cuts.length);
+                    });
+                }
+
                 const courseName = studentMarks[0]?.course_name || 'Course';
                 pdf.save(`${student.name.replace(/\s+/g, '_')}_Transcript_${courseName.replace(/\s+/g, '_')}.pdf`);
             } catch (err) {
@@ -1833,9 +1878,14 @@ export default function UnitsCovered() {
                                 flexDirection: 'column',
                                 position: 'relative',
                                 overflow: 'hidden',
+                                // Non-zero letter-spacing keeps html2canvas on its per-glyph
+                                // text path; with 0 it splits words and renders spaces with
+                                // browser-dependent gaps that can collapse entirely.
+                                letterSpacing: '0.01px',
                             }}
                         >
-                            <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');`}</style>
+                            {/* Fonts come from the app's global stylesheet; no @import here so
+                                html2canvas never waits on a remote font fetch during capture. */}
 
                             {(() => {
                                 const s = printTarget.student;
@@ -1850,9 +1900,12 @@ export default function UnitsCovered() {
 
                                 const unitsAverage = (units) => marksAverage(units);
                                 const courseResultOf = (cid, units) => {
+                                    // Match combineResult() on the page: the unit average is
+                                    // rounded to a whole mark before it is averaged with the exam,
+                                    // so the PDF never disagrees with the per-course result chip.
                                     const base = unitsAverage(units);
                                     const ex = examByCourse[String(cid)];
-                                    return base !== null && ex ? (base + parseFloat(ex.marks)) / 2 : null;
+                                    return base !== null && ex ? (Math.round(base) + parseFloat(ex.marks)) / 2 : null;
                                 };
                                 const courseFinals = Object.entries(byCourse)
                                     .map(([cid, { units }]) => courseResultOf(cid, units) ?? unitsAverage(units))
@@ -1861,10 +1914,11 @@ export default function UnitsCovered() {
                                     ? Math.round(courseFinals.reduce((a, b) => a + b, 0) / courseFinals.length)
                                     : 0;
                                 const overallGrade = calcGradeLabel(overallAvg, thresholds);
-                                const gradeColors = { Distinction: '#166534', Credit: '#1e40af', Pass: '#92400e', Fail: '#991b1b' };
-                                const gradeBg    = { Distinction: '#f0fdf4', Credit: '#eff6ff', Pass: '#fffbeb', Fail: '#fef2f2' };
-                                const randSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-                                const transcriptNo = `BTEC-${new Date().getFullYear()}-${String(s.id).replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8)}-${randSuffix}`;
+                                const gradeColors = { Distinction: '#166534', Credit: '#1d4ed8', Pass: '#b45309', Fail: '#b91c1c' };
+                                const gradeBg    = { Distinction: '#e8f7ee', Credit: '#e8f0fe', Pass: '#fdf3e1', Fail: '#fdeaea' };
+                                const gradeBd    = { Distinction: '#86d3a3', Credit: '#a8c4f5', Pass: '#ecc27d', Fail: '#efa5a5' };
+                                const passed     = courseFinals.length > 0 && overallAvg >= (thresholds.pass || 50);
+                                const unitsCompleted = allMarks.length;
 
                                 const formatDate = (dateStr) => {
                                     if (!dateStr) return '\u2014';
@@ -1877,263 +1931,219 @@ export default function UnitsCovered() {
                                     }
                                 };
 
-                                const issuedDate = formatDate(new Date());
-
-                                const getRemarks = (grade) => {
-                                    if (grade === 'Distinction') return "Successfully completed the programme with Distinction and demonstrated excellent competence in all required units.";
-                                    if (grade === 'Credit') return "Successfully completed the programme with Credit and demonstrated good competence in the required units.";
-                                    if (grade === 'Pass') return "Successfully completed the programme and met the minimum academic requirements.";
-                                    return "The student has not yet met the minimum requirements for programme completion.";
+                                const getRemarks = () => {
+                                    if (!passed) return "The student has not yet met the minimum requirements for programme completion.";
+                                    if (overallGrade === 'Distinction') return "Successfully completed the programme with Distinction and demonstrated excellent competence in all required units.";
+                                    if (overallGrade === 'Credit') return "Successfully completed the programme with Credit and demonstrated good competence in the required units.";
+                                    return "Successfully completed the programme and met the minimum academic requirements.";
                                 };
 
                                 const courseName = allMarks[0]?.course_name || '\u2014';
+                                const primaryCourseId = Object.keys(byCourse)[0];
+                                const primaryUnits = primaryCourseId ? byCourse[primaryCourseId].units : [];
+                                const courseAvgRaw = unitsAverage(primaryUnits);
+                                const courseAvg = courseAvgRaw === null ? null : Math.round(courseAvgRaw);
+                                const courseGrade = courseAvg === null ? 'N/A' : calcGradeLabel(courseAvg, thresholds);
+                                const courseResultRaw = primaryCourseId ? courseResultOf(primaryCourseId, primaryUnits) : null;
+                                const courseResult = courseResultRaw === null ? null : Math.round(courseResultRaw * 10) / 10;
+                                const courseResultGrade = courseResult === null ? null : calcGradeLabel(courseResult, thresholds);
+                                const primaryExam = primaryCourseId ? examByCourse[String(primaryCourseId)] : null;
+                                const regDate = formatDate(s.enrolled_date || s.created_at);
+                                const completionDate = formatDate(s.completion_date || s.expected_completion);
+                                const academicYear = (() => {
+                                    const d = new Date(s.completion_date || s.expected_completion || Date.now());
+                                    if (isNaN(d.getTime())) return '\u2014';
+                                    const y = d.getFullYear();
+                                    return d.getMonth() + 1 >= 7 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+                                })();
+
+                                const SectionBar = ({ num, title, right }) => (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#800000', border: '1px solid #D4AF37', borderRadius: '7px', padding: '5.5px 14px', marginTop: '10px', marginBottom: '6px' }}>
+                                        <div style={{ width: '21px', height: '21px', borderRadius: '50%', background: '#D4AF37', color: '#800000', fontSize: '10px', fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{num}</div>
+                                        <div style={{ fontSize: '11px', fontWeight: 800, color: '#ffffff', letterSpacing: '0.1em', textTransform: 'uppercase', flex: 1, whiteSpace: 'nowrap', lineHeight: 1.3 }}>{title}</div>
+                                        {right ? <div style={{ fontSize: '8.5px', fontWeight: 700, color: '#F1D27A', fontStyle: 'italic', flexShrink: 0 }}>{right}</div> : null}
+                                    </div>
+                                );
 
                                 return (
-                                    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '1123px' }}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '1123px', background: '#ffffff' }}>
 
-                                        {/* MAROON HEADER BAND */}
-                                        <div style={{ background: '#800000', padding: '22px 36px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-                                            {printTarget.logoB64 ? (
-                                                <img src={printTarget.logoB64} alt="College Logo"
-                                                    style={{ width: '60px', height: '60px', objectFit: 'contain', flexShrink: 0, borderRadius: '50%', background: '#fff', padding: '4px' }} />
-                                            ) : (
-                                                <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: '#c8a84b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px', fontWeight: 900, color: '#800000', flexShrink: 0 }}>B</div>
-                                            )}
-                                            <div style={{ flex: 1, textAlign: 'center' }}>
-                                                <div style={{ fontSize: '20px', fontWeight: 900, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.12em', lineHeight: 1.1 }}>Beautex Technical Training College</div>
-                                                <div style={{ fontSize: '8.5px', color: '#f0c060', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.22em', marginTop: '4px' }}>Empowering minds. Shaping innovation.</div>
-                                                <div style={{ width: '80px', height: '2px', background: '#c8a84b', margin: '6px auto 0' }} />
-                                            </div>
-                                            <div style={{ width: '60px', flexShrink: 0 }} />
-                                        </div>
-
-                                        {/* GOLD ACCENT LINE */}
-                                        <div style={{ height: '4px', background: 'linear-gradient(90deg,#800000 0%,#c8a84b 50%,#800000 100%)' }} />
-
-                                        {/* BODY */}
-                                        <div style={{ flex: 1, padding: '24px 36px 20px', position: 'relative' }}>
-
-                                            {/* COLLEGE LOGO WATERMARK — tiled across the whole page */}
-                                            {printTarget.logoB64 && (
-                                                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 5 }}>
-                                                    {[
-                                                        { top: '2%',  left: '4%',  size: 165 },
-                                                        { top: '1%',  left: '56%', size: 165 },
-                                                        { top: '27%', left: '28%', size: 300 },
-                                                        { top: '31%', left: '76%', size: 165 },
-                                                        { top: '56%', left: '2%',  size: 165 },
-                                                        { top: '62%', left: '50%', size: 230 },
-                                                        { top: '84%', left: '26%', size: 165 },
-                                                    ].map((t, i) => (
-                                                        <img key={i} src={printTarget.logoB64} alt=""
-                                                            style={{ position: 'absolute', top: t.top, left: t.left, width: `${t.size}px`, height: `${t.size}px`, objectFit: 'contain', opacity: 0.07 }} />
-                                                    ))}
-                                                </div>
-                                            )}
-
-                                            {/* STUDENT INFO CARD */}
-                                            <div style={{ position: 'relative', zIndex: 1, display: 'flex', gap: '18px', alignItems: 'flex-start', background: '#fdf8f0', border: '1.5px solid #e8d5a3', borderRadius: '10px', padding: '16px 20px 14px', marginBottom: '18px' }}>
-                                                <div style={{ flexShrink: 0 }}>
-                                                    {s.photoB64 ? (
-                                                        <img src={s.photoB64} alt="Student"
-                                                            style={{ width: '72px', height: '88px', objectFit: 'cover', borderRadius: '6px', border: '2px solid #c8a84b' }} />
+                                        {/* ── HEADER ── */}
+                                        <div style={{ background: '#800000', borderBottom: '3px solid #D4AF37', padding: '14px 30px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+                                                <div style={{ width: '60px', height: '60px', flexShrink: 0, background: '#ffffff', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                                                    {printTarget.logoB64 ? (
+                                                        <img src={printTarget.logoB64} alt="College Crest" style={{ width: '54px', height: '54px', objectFit: 'contain' }} />
                                                     ) : (
-                                                        <div style={{ width: '72px', height: '88px', background: '#800000', borderRadius: '6px', border: '2px solid #c8a84b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '30px', fontWeight: 900, color: '#c8a84b' }}>
-                                                            {(s.name || 'S').charAt(0).toUpperCase()}
-                                                        </div>
+                                                        <span style={{ fontSize: '26px', fontWeight: 900, color: '#800000' }}>B</span>
                                                     )}
                                                 </div>
-                                                <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px 24px', minWidth: 0 }}>
+                                                <div style={{ flex: 1, textAlign: 'center', minWidth: 0 }}>
+                                                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#ffffff', letterSpacing: '0.08em', lineHeight: 1.2 }}>BEAUTEX TECHNICAL TRAINING COLLEGE</div>
+                                                    <div style={{ fontSize: '8px', fontWeight: 800, color: '#D4AF37', letterSpacing: '0.22em', marginTop: '5px' }}>EMPOWERING MINDS. SHAPING INNOVATION.</div>
+                                                    <div style={{ width: '212px', height: '1.5px', background: '#D4AF37', margin: '6px auto 0' }} />
+                                                </div>
+                                                <div style={{ flexShrink: 0, background: 'rgba(255,255,255,0.06)', border: '1px solid #D4AF37', borderRadius: '6px', padding: '6px 10px', textAlign: 'center', lineHeight: 1.55 }}>
+                                                    <div style={{ fontSize: '8px', fontWeight: 700, color: '#ffffff', whiteSpace: 'nowrap' }}>Course Avg {courseAvg !== null ? `${courseAvg}%` : '\u2014'} &middot; {courseGrade}</div>
+                                                    <div style={{ fontSize: '8px', fontWeight: 700, color: '#D4AF37', whiteSpace: 'nowrap' }}>Result: {courseResult !== null ? `${courseResult}%` : 'Awaiting Exam'} &middot; {courseResultGrade || '\u2014'}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div style={{ background: '#FFF9ED', borderBottom: '1px solid #E8D9B5', padding: '7px 0', textAlign: 'center' }}>
+                                            <span style={{ fontSize: '12px', fontWeight: 900, color: '#800000', letterSpacing: '0.28em' }}>OFFICIAL ACADEMIC TRANSCRIPT</span>
+                                        </div>
+
+                                        {/* BODY */}
+                                        <div style={{ flex: 1, padding: '9px 30px 10px', position: 'relative' }}>
+
+                                            <SectionBar num="01" title="Student Information" />
+
+                                            <div data-page-safe style={{ position: 'relative', zIndex: 1, background: '#FFF9ED', border: '1.5px solid #D4AF37', borderRadius: '8px', padding: '10px 18px' }}>
+                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px 30px' }}>
                                                     {[
-                                                        { label: 'Full Name',        value: s.name },
-                                                        { label: 'Admission No.',    value: s.admission_number || s.admissionNumber || s.student_id || '\u2014' },
-                                                        { label: 'Registration No.', value: s.reg_number || s.registration_number || s.regNumber || '\u2014' },
-                                                        { label: 'Programme',        value: courseName },
-                                                        { label: 'Level / Module',   value: s.level || s.module || s.intake_level || '\u2014' },
-                                                        { label: 'Intake',           value: s.intake || s.intake_name || s.cohort || '\u2014' },
-                                                        { label: 'Completion Date',  value: formatDate(s.completion_date || s.expected_completion) },
+                                                        { label: 'Student Name :',      value: s.name || '\u2014' },
+                                                        { label: 'Admission No. :',      value: s.admission_number || s.admissionNumber || s.id || '\u2014' },
+                                                        { label: 'Course / Programme :', value: courseName },
+                                                        { label: 'Academic Year :',      value: academicYear },
+                                                        { label: 'Registration Date :',  value: regDate },
+                                                        { label: 'Completion Date :',    value: completionDate },
                                                     ].map(({ label, value }) => (
-                                                        <div key={label} style={{ minWidth: 0 }}>
-                                                            <div style={{ fontSize: '7px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{label}</div>
-                                                            <div style={{ fontSize: '10px', fontWeight: 700, color: '#1a1a1a', marginTop: '1px', wordBreak: 'break-word', overflowWrap: 'break-word' }}>{value}</div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                                <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                                                    <div style={{ background: '#800000', color: '#c8a84b', fontSize: '7px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.15em', padding: '4px 10px', borderRadius: '4px', textAlign: 'center' }}>Active</div>
-                                                    <div style={{ fontSize: '6.5px', color: '#800000', fontWeight: 700, textTransform: 'uppercase', textAlign: 'center', lineHeight: 1.4 }}>Student<br />Status</div>
-                                                </div>
-                                            </div>
-
-                                            {/* PER-COURSE ACADEMIC TABLES */}
-                                            <div style={{ position: 'relative', zIndex: 1 }}>
-                                                {Object.entries(byCourse).map(([cid, { name, units: cu }]) => {
-                                                    const rawCourseAvg = unitsAverage(cu);
-                                                    const courseAvg = rawCourseAvg === null ? null : Math.round(rawCourseAvg);
-                                                    const courseGrade = courseAvg === null ? 'N/A' : calcGradeLabel(courseAvg, thresholds);
-                                                    const exam = examByCourse[String(cid)];
-                                                    const rawResult = courseResultOf(cid, cu);
-                                                    const courseResult = rawResult !== null ? Math.round(rawResult * 10) / 10 : null;
-                                                    const courseResultGrade = courseResult !== null ? calcGradeLabel(courseResult, thresholds) : null;
-                                                    return (
-                                                        <div key={cid} style={{ marginBottom: '16px' }}>
-                                                            <div style={{ background: '#800000', padding: '6px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderRadius: '5px 5px 0 0', gap: '10px' }}>
-                                                                <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.1em', wordBreak: 'break-word', overflowWrap: 'break-word', flex: 1, minWidth: 0 }}>{name}</div>
-                                                                <div style={{ fontSize: '8px', fontWeight: 700, color: '#c8a84b', background: 'rgba(200,168,75,0.15)', padding: '2px 8px', borderRadius: '3px', flexShrink: 0, whiteSpace: 'nowrap' }}>Course Avg: {courseAvg !== null ? `${courseAvg}% · ${courseGrade}` : 'N/A'}{courseResult !== null ? ` | Result: ${courseResult}% · ${courseResultGrade}` : ''}</div>
-                                                            </div>
-                                                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px' }}>
-                                                                <thead>
-                                                                    <tr style={{ background: '#f9f4ec', borderBottom: '1.5px solid #e8d5a3' }}>
-                                                                        <th style={{ padding: '6px 12px', textAlign: 'left', fontSize: '8.5px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Unit Covered</th>
-                                                                        <th style={{ padding: '6px 12px', textAlign: 'center', fontSize: '8.5px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.08em', width: '75px' }}>Marks (%)</th>
-                                                                        <th style={{ padding: '6px 12px', textAlign: 'center', fontSize: '8.5px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.08em', width: '105px' }}>Grade</th>
-                                                                    </tr>
-                                                                </thead>
-                                                                <tbody>
-                                                                    {cu.map((u, idx) => {
-                                                                        const naRow = isNAMark(u.marks);
-                                                                        const g = naRow ? 'N/A' : (u.grade || calcGradeLabel(parseFloat(u.marks), thresholds));
-                                                                        const gc = gradeColors[g] || '#6b7280';
-                                                                        const gbg = gradeBg[g] || '#f9fafb';
-                                                                        const rowBg = idx % 2 === 0 ? '#ffffff' : '#fdf8f0';
-                                                                        return (
-                                                                            <tr key={idx} style={{ background: rowBg, borderBottom: '1px solid #f0e8d5' }}>
-                                                                                <td style={{ padding: '8px 12px', fontWeight: 600, color: '#1a1a1a', verticalAlign: 'middle', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.4 }}>{u.unit_name}</td>
-                                                                                <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 800, color: naRow ? '#9ca3af' : '#1a1a1a', verticalAlign: 'middle', width: '75px' }}>{naRow ? '\u2014' : `${parseFloat(u.marks).toFixed(1)}%`}</td>
-                                                                                <td style={{ padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle', width: '105px' }}>
-                                                                                    <span style={{ background: gbg, color: gc, fontWeight: 800, fontSize: '8px', padding: '2px 8px', borderRadius: '10px', border: `1px solid ${gc}33`, display: 'inline-block', whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{g}</span>
-                                                                                </td>
-                                                                            </tr>
-                                                                        );
-                                                                    })}
-                                                                    {exam && (() => {
-                                                                        const eg = exam.grade || calcGradeLabel(parseFloat(exam.marks), thresholds);
-                                                                        return (
-                                                                            <tr style={{ background: '#f3e9d2', borderBottom: '1px solid #e8d5a3' }}>
-                                                                                <td style={{ padding: '8px 12px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.04em', fontSize: '9px', verticalAlign: 'middle' }}>Final Exam</td>
-                                                                                <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 900, color: '#800000', verticalAlign: 'middle', width: '75px' }}>{parseFloat(exam.marks).toFixed(1)}%</td>
-                                                                                <td style={{ padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle', width: '105px' }}>
-                                                                                    <span style={{ background: '#fff', color: '#800000', fontWeight: 800, fontSize: '8px', padding: '2px 8px', borderRadius: '10px', border: '1px solid #80000033', display: 'inline-block', whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{eg}</span>
-                                                                                </td>
-                                                                            </tr>
-                                                                        );
-                                                                    })()}
-                                                                </tbody>
-                                                                <tfoot>
-                                                                    <tr style={{ background: '#800000' }}>
-                                                                        <td style={{ padding: '7px 12px', fontSize: '8.5px', fontWeight: 800, color: '#c8a84b', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Course Result (Transcript + Final Exam)</td>
-                                                                        <td style={{ padding: '7px 12px', textAlign: 'center', fontSize: '10px', fontWeight: 900, color: '#ffffff', width: '75px' }}>{courseResult !== null ? `${courseResult.toFixed(1)}%` : '\u2014'}</td>
-                                                                        <td style={{ padding: '7px 12px', textAlign: 'center', fontSize: '8.5px', fontWeight: 900, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.05em', width: '105px' }}>{courseResultGrade || 'Awaiting Exam'}</td>
-                                                                    </tr>
-                                                                </tfoot>
-                                                            </table>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-
-                                            {/* OVERALL PERFORMANCE SUMMARY */}
-                                            <div style={{ position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '10px', margin: '18px 0 16px' }}>
-                                                {[
-                                                    { label: 'Overall Average',  value: `${overallAvg}%`, sub: 'Transcript + Final Exams' },
-                                                    { label: 'Final Grade',      value: overallGrade,     sub: 'Competency Level' },
-                                                    { label: 'Units Completed',  value: String(allMarks.length),  sub: 'Across All Courses' },
-                                                    { label: 'Programme Status', value: overallAvg >= (thresholds.pass || 50) ? 'PASSED' : 'IN PROGRESS', sub: overallAvg >= (thresholds.pass || 50) ? 'Eligible for Certificate' : 'Continuing Studies' },
-                                                ].map(({ label, value, sub }) => {
-                                                    const valStr = String(value);
-                                                    const fontSize = valStr.length > 8 ? '10px' : valStr.length > 5 ? '12px' : '15px';
-                                                    return (
-                                                        <div key={label} style={{ background: '#fdf8f0', border: '1.5px solid #e8d5a3', borderRadius: '8px', padding: '10px 8px', textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '56px', boxSizing: 'border-box' }}>
-                                                            <div style={{ fontSize: '7px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px' }}>{label}</div>
-                                                            <div style={{ fontSize: fontSize, fontWeight: 900, color: '#1a1a1a', lineHeight: 1.1, whiteSpace: 'nowrap', textTransform: 'uppercase' }}>{value}</div>
-                                                            <div style={{ fontSize: '6px', color: '#9ca3af', fontWeight: 600, marginTop: '3px', lineHeight: 1.1 }}>{sub}</div>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-
-                                            {/* GRADING SCALE */}
-                                            <div style={{ position: 'relative', zIndex: 1, background: '#f9f4ec', border: '1px solid #e8d5a3', borderRadius: '6px', padding: '8px 14px', marginBottom: '16px' }}>
-                                                <div style={{ fontSize: '7.5px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '6px' }}>Grading Scale</div>
-                                                <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                                                    {[
-                                                        { label: 'Distinction', range: `${thresholds.distinction}\u2013100%`, color: '#166534', bg: '#f0fdf4' },
-                                                        { label: 'Credit',      range: `${thresholds.credit}\u2013${thresholds.distinction - 1}%`, color: '#1e40af', bg: '#eff6ff' },
-                                                        { label: 'Pass',        range: `${thresholds.pass}\u2013${thresholds.credit - 1}%`, color: '#92400e', bg: '#fffbeb' },
-                                                        { label: 'Fail',        range: `Below ${thresholds.pass}%`, color: '#991b1b', bg: '#fef2f2' },
-                                                    ].map(({ label, range, color, bg }) => (
-                                                        <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                                                            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: bg, border: `1.5px solid ${color}`, flexShrink: 0 }} />
-                                                            <span style={{ fontSize: '8px', fontWeight: 700, color: color }}>{label}:</span>
-                                                            <span style={{ fontSize: '8px', color: '#4b5563' }}>{range}</span>
+                                                        <div key={label} style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
+                                                            <div style={{ fontSize: '7.5px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.05em', flexShrink: 0, width: '106px' }}>{label}</div>
+                                                            <div style={{ fontSize: '10px', fontWeight: 700, color: '#292929', flex: 1, minWidth: 0, borderBottom: '1px dotted #D9C28A', paddingBottom: '1.5px', lineHeight: 1.3 }}>{value}</div>
                                                         </div>
                                                     ))}
                                                 </div>
                                             </div>
 
-                                            {/* ACADEMIC REMARKS */}
-                                            <div style={{ position: 'relative', zIndex: 1, background: '#fdf8f0', border: '1.5px solid #e8d5a3', borderRadius: '8px', padding: '10px 14px', marginBottom: '16px' }}>
-                                                <div style={{ fontSize: '7.5px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '4px' }}>Academic Remarks</div>
-                                                <div style={{ fontSize: '9px', fontWeight: 700, color: '#1a1a1a', fontStyle: 'italic', wordBreak: 'break-word', overflowWrap: 'break-word', lineHeight: 1.4 }}>
-                                                    &ldquo;{getRemarks(overallGrade)}&rdquo;
+                                            <SectionBar num="02" title="Course Units" right={courseName} />
+
+                                            <div data-page-safe style={{ position: 'relative', zIndex: 1, border: '1.5px solid #D4AF37', borderRadius: '8px', overflow: 'hidden', background: '#ffffff' }}>
+                                                {printTarget.logoB64 && (
+                                                    <img src={printTarget.logoB64} alt=""
+                                                        style={{ position: 'absolute', top: '50%', left: '50%', marginLeft: '-140px', marginTop: '-140px', width: '280px', height: '280px', objectFit: 'contain', opacity: 0.055, zIndex: 2, pointerEvents: 'none' }} />
+                                                )}
+                                                <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: '10px', position: 'relative', zIndex: 1 }}>
+                                                    <colgroup>
+                                                        <col />
+                                                        <col style={{ width: '88px' }} />
+                                                        <col style={{ width: '112px' }} />
+                                                    </colgroup>
+                                                    <thead>
+                                                        <tr style={{ background: '#F6E7C5' }}>
+                                                            <th style={{ padding: '5.5px 14px', textAlign: 'left', fontSize: '9px', fontWeight: 900, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.08em', borderBottom: '1.5px solid #D4AF37' }}>Unit Covered</th>
+                                                            <th style={{ padding: '5.5px 14px', textAlign: 'center', fontSize: '9px', fontWeight: 900, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.08em', borderBottom: '1.5px solid #D4AF37' }}>Marks (%)</th>
+                                                            <th style={{ padding: '5.5px 14px', textAlign: 'center', fontSize: '9px', fontWeight: 900, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.08em', borderBottom: '1.5px solid #D4AF37' }}>Grade</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {Object.entries(byCourse).flatMap(([cid, { name, units: cu }]) => {
+                                                            const multi = Object.keys(byCourse).length > 1;
+                                                            const headerRow = multi ? [
+                                                                <tr key={`h-${cid}`}>
+                                                                    <td colSpan={3} style={{ padding: '5px 14px', fontSize: '8.5px', fontWeight: 900, color: '#800000', background: '#FBF3DC', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{name}</td>
+                                                                </tr>
+                                                            ] : [];
+                                                            const unitRows = cu.map((u, idx) => {
+                                                                const naRow = isNAMark(u.marks);
+                                                                const g = naRow ? 'N/A' : (u.grade || calcGradeLabel(parseFloat(u.marks), thresholds));
+                                                                return (
+                                                                    <tr key={`${cid}-${idx}`} style={{ background: idx % 2 === 0 ? '#ffffff' : '#FDF6E7', borderBottom: '1px solid #F0E4C8' }}>
+                                                                        <td style={{ padding: '4.5px 14px', fontWeight: 600, color: '#292929', verticalAlign: 'middle', lineHeight: 1.4, textTransform: 'uppercase' }}>{u.unit_name}</td>
+                                                                        <td style={{ padding: '4.5px 14px', textAlign: 'center', fontWeight: 800, color: naRow ? '#9ca3af' : '#292929', verticalAlign: 'middle', whiteSpace: 'nowrap', letterSpacing: '0px' }}>{naRow ? '\u2014' : `${parseFloat(u.marks).toFixed(1)}%`}</td>
+                                                                        <td style={{ padding: '4.5px 14px', textAlign: 'center', verticalAlign: 'middle' }}>
+                                                                            <span style={{ background: gradeBg[g] || '#f9fafb', color: gradeColors[g] || '#6b7280', border: `1px solid ${gradeBd[g] || '#e5e7eb'}`, fontWeight: 800, fontSize: '8px', padding: '2px 0', borderRadius: '9px', display: 'inline-block', width: '78px', textAlign: 'center', whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '0px', boxSizing: 'border-box' }}>{g}</span>
+                                                                        </td>
+                                                                    </tr>
+                                                                );
+                                                            });
+                                                            return [...headerRow, ...unitRows];
+                                                        })}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            {/* 03. FINAL EXAMINATION */}
+                                            <SectionBar num="03" title="Final Examination" right={primaryExam ? `${courseName} \u2013 Final Assessment` : 'Not Recorded'} />
+                                            <div data-page-safe style={{ position: 'relative', zIndex: 1, display: 'flex', background: '#FFF9ED', border: '1.5px solid #D4AF37', borderRadius: '8px', padding: '8px 0' }}>
+                                                <div style={{ flex: 1, textAlign: 'center', padding: '4px 10px' }}>
+                                                    <div style={{ fontSize: '8px', fontWeight: 900, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '4px' }}>Final Exam Mark</div>
+                                                    <div style={{ fontSize: '30px', fontWeight: 900, color: '#800000', lineHeight: 1, letterSpacing: '0px' }}>{primaryExam ? `${parseFloat(primaryExam.marks).toFixed(1)}%` : '\u2014'}</div>
+                                                </div>
+                                                <div style={{ width: '1.5px', background: '#D4AF37' }} />
+                                                <div style={{ flex: 1, textAlign: 'center', padding: '4px 10px' }}>
+                                                    <div style={{ fontSize: '8px', fontWeight: 900, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '4px' }}>Grade</div>
+                                                    <div style={{ fontSize: '24px', fontWeight: 900, lineHeight: 1.15, textTransform: 'uppercase', letterSpacing: '0px', color: primaryExam ? (gradeColors[primaryExam.grade || calcGradeLabel(parseFloat(primaryExam.marks), thresholds)] || '#800000') : '#9ca3af' }}>
+                                                        {primaryExam ? (primaryExam.grade || calcGradeLabel(parseFloat(primaryExam.marks), thresholds)) : '\u2014'}
+                                                    </div>
                                                 </div>
                                             </div>
 
-                                            {/* VERIFICATION */}
-                                            <div style={{ position: 'relative', zIndex: 1, display: 'flex', gap: '16px', alignItems: 'flex-start', border: '1.5px solid #e8d5a3', borderRadius: '8px', padding: '12px 16px', marginBottom: '16px', background: '#fff' }}>
-                                                <div style={{ flex: 1 }}>
-                                                    <div style={{ fontSize: '9px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: '8px' }}>Official Verification</div>
-                                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 20px', marginBottom: '8px' }}>
-                                                        {[
-                                                            { label: 'Transcript No.', value: transcriptNo },
-                                                            { label: 'Date Issued',    value: issuedDate },
-                                                            { label: 'Academic Year',  value: `${new Date().getFullYear()}/${new Date().getFullYear() + 1}` },
-                                                            { label: 'Institution',    value: 'Beautex Technical Training College' },
-                                                        ].map(({ label, value }) => (
-                                                            <div key={label}>
-                                                                <div style={{ fontSize: '7px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{label}</div>
-                                                                <div style={{ fontSize: '9px', fontWeight: 700, color: '#1a1a1a', marginTop: '1px' }}>{value}</div>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                    <div style={{ fontSize: '7px', color: '#6b7280', lineHeight: 1.5, fontStyle: 'italic', borderTop: '1px dashed #e8d5a3', paddingTop: '6px' }}>
-                                                        This document is digitally generated and constitutes an official academic record of Beautex Technical Training College.
-                                                        Verification: <span style={{ color: '#800000', fontWeight: 700 }}>https://beautex.edu/verify/{transcriptNo}</span>
-                                                    </div>
-                                                </div>
-                                                <div style={{ flexShrink: 0, width: '72px', height: '72px', borderRadius: '50%', border: '3px double #800000', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', background: 'rgba(200,168,75,0.04)' }}>
-                                                    <div style={{ fontSize: '6px', fontWeight: 900, color: '#800000', textTransform: 'uppercase', textAlign: 'center', lineHeight: 1.2, letterSpacing: '0.04em' }}>OFFICIAL<br />SEAL</div>
-                                                    <div style={{ width: '30px', height: '1px', background: '#c8a84b', margin: '3px 0' }} />
-                                                    <div style={{ fontSize: '5px', color: '#c8a84b', fontWeight: 700, textTransform: 'uppercase', textAlign: 'center' }}>BTEC</div>
-                                                </div>
-                                            </div>
-
-                                            {/* SIGNATURES */}
-                                            <div style={{ position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px', marginBottom: '16px' }}>
+                                            {/* 04. FINAL COURSE RESULT */}
+                                            <SectionBar num="04" title="Final Course Result" />
+                                            <div data-page-safe style={{ position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '9px' }}>
                                                 {[
-                                                    { role: 'Prepared By',  title: 'Academic Registrar' },
-                                                    { role: 'Verified By',  title: 'Head of Quality Assurance' },
-                                                    { role: 'Approved By',  title: 'Director / Principal' },
+                                                    { label: 'Overall Average',  value: `${overallAvg}%`, sub: 'Units + Final Exam', color: '#800000', size: '21px' },
+                                                    { label: 'Final Grade',      value: overallGrade,     sub: 'Competency Level', color: gradeColors[overallGrade] || '#292929', size: '16px' },
+                                                    { label: 'Units Completed',  value: String(unitsCompleted), sub: 'Transcript Units', color: '#292929', size: '21px' },
+                                                    { label: 'Programme Status', value: passed ? 'PASSED' : 'IN PROGRESS', sub: passed ? 'Requirements Met' : 'Continuing Studies', color: passed ? '#166534' : '#b45309', size: '14px' },
+                                                ].map(({ label, value, sub, color, size }) => (
+                                                    <div key={label} style={{ background: '#FFF9ED', border: '1.5px solid #D4AF37', borderRadius: '8px', padding: '8px', textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center', boxSizing: 'border-box', minWidth: 0 }}>
+                                                        <div style={{ fontSize: '7.5px', fontWeight: 900, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px', whiteSpace: 'nowrap' }}>{label}</div>
+                                                        <div style={{ fontSize: size, fontWeight: 900, color, lineHeight: 1.1, whiteSpace: 'nowrap', textTransform: 'uppercase', letterSpacing: '0px' }}>{value}</div>
+                                                        <div style={{ fontSize: '6.5px', color: '#9c8a63', fontWeight: 600, marginTop: '3px', lineHeight: 1.1 }}>{sub}</div>
+                                                    </div>
+                                                ))}
+                                            </div>
+
+                                            {/* 05. GRADING SCALE */}
+                                            <SectionBar num="05" title="Grading Scale" />
+                                            <div data-page-safe style={{ position: 'relative', zIndex: 1, background: '#FFF9ED', border: '1.5px solid #D4AF37', borderRadius: '8px', padding: '7px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                                {[
+                                                    { label: 'Distinction', range: `${thresholds.distinction}\u2013100%`, color: '#166534' },
+                                                    { label: 'Credit',      range: `${thresholds.credit}\u2013${thresholds.distinction - 1}%`, color: '#1d4ed8' },
+                                                    { label: 'Pass',        range: `${thresholds.pass}\u2013${thresholds.credit - 1}%`, color: '#b45309' },
+                                                    { label: 'Fail',        range: `Below ${thresholds.pass}%`, color: '#b91c1c' },
+                                                ].map(({ label, range, color }) => (
+                                                    <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                                        <div style={{ width: '9px', height: '9px', borderRadius: '50%', background: color, flexShrink: 0 }} />
+                                                        <span style={{ fontSize: '9px', fontWeight: 800, color }}>{label}:</span>
+                                                        <span style={{ fontSize: '9px', color: '#5b5346', whiteSpace: 'nowrap' }}>{range}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+
+                                            {/* 06. ACADEMIC REMARKS */}
+                                            <SectionBar num="06" title="Academic Remarks" />
+                                            <div data-page-safe style={{ position: 'relative', zIndex: 1, background: '#FFF9ED', border: '1.5px solid #D4AF37', borderRadius: '8px', padding: '9px 16px' }}>
+                                                <div style={{ fontSize: '9.5px', fontWeight: 600, color: '#292929', fontStyle: 'italic', lineHeight: 1.5 }}>
+                                                    &ldquo;{getRemarks()}&rdquo;
+                                                </div>
+                                            </div>
+
+                                            {/* 07. AUTHORIZATION */}
+                                            <SectionBar num="07" title="Authorization" />
+                                            <div data-page-safe style={{ position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '34px', padding: '4px 12px 6px' }}>
+                                                {[
+                                                    { role: 'Prepared By', title: 'Academic Registrar' },
+                                                    { role: 'Verified By', title: 'Head of Quality Assurance' },
+                                                    { role: 'Approved By', title: 'Principal / Deputy Principal' },
                                                 ].map(({ role, title }) => (
                                                     <div key={role} style={{ textAlign: 'center' }}>
-                                                        <div style={{ height: '36px' }} />
-                                                        <div style={{ borderBottom: '1.5px solid #800000', width: '100%', marginBottom: '4px' }} />
-                                                        <div style={{ fontSize: '8px', fontWeight: 800, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{role}</div>
-                                                        <div style={{ fontSize: '7px', color: '#9ca3af', marginTop: '2px' }}>{title}</div>
+                                                        <div style={{ height: '32px' }} />
+                                                        <div style={{ borderBottom: '1.5px solid #800000', width: '100%', marginBottom: '5px' }} />
+                                                        <div style={{ fontSize: '8.5px', fontWeight: 900, color: '#800000', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{role}</div>
+                                                        <div style={{ fontSize: '8px', color: '#6b6255', marginTop: '2px' }}>{title}</div>
                                                     </div>
                                                 ))}
                                             </div>
                                         </div>
 
-                                        {/* SECURITY FOOTER */}
-                                        <div style={{ background: '#1a1a1a', padding: '8px 36px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
-                                            <div style={{ fontSize: '6.5px', color: '#c8a84b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.14em' }}>BTEC &middot; Official Academic Record</div>
-                                            <div style={{ fontSize: '6px', color: '#6b7280', textAlign: 'center' }}>
-                                                Unauthorized alteration of this document is a criminal offence punishable by law.
-                                            </div>
-                                            <div style={{ fontSize: '6.5px', color: '#c8a84b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                                                Ref: {transcriptNo}
-                                            </div>
+                                        {/* FOOTER */}
+                                        <div style={{ background: '#800000', borderTop: '3px solid #D4AF37', padding: '8px 30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
+                                            <div style={{ fontSize: '8.5px', color: '#ffffff', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em' }}>Beautex Technical Training College</div>
+                                            <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontStyle: 'italic', fontSize: '9px', color: '#F1D27A' }}>Empowering Minds. Shaping Innovation.</div>
+                                            <div style={{ fontSize: '8px', color: '#ffffff', fontWeight: 700, letterSpacing: '0.06em' }}>Page 1 of 1</div>
                                         </div>
                                     </div>
                                 );
