@@ -767,7 +767,14 @@ export async function updateStudent(req, res) {
         });
     } catch (error) {
         console.error('Update student error:', error);
-        res.status(500).json({ error: 'Failed to update student profile.' });
+        // Admins only see the generic message; superadmins also get the
+        // underlying database error so production failures are diagnosable
+        // without digging through server logs.
+        const payload = { error: 'Failed to update student profile.' };
+        if (String(req.user?.role || '').toLowerCase() === 'superadmin') {
+            payload.detail = error?.message || String(error);
+        }
+        res.status(500).json(payload);
     }
 }
 
