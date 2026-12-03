@@ -101,6 +101,8 @@ const STUDENT_ID_REFERENCES = [
     'academic_reports',
     'attendance',
     'cat_results',
+    'certificates',
+    'course_final_exams',
     'grades',
     'monthly_fee_notifications',
     'monthly_fee_tracking',

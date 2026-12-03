@@ -175,7 +175,7 @@ export async function getDb() {
 let isInitializing = false;
 // Bump this whenever a new migration block is added below — the version gate
 // then re-runs the full (idempotent) migration sweep once on next boot.
-const SCHEMA_MIGRATION_VERSION = 'pg-2026-12-01-02';
+const SCHEMA_MIGRATION_VERSION = 'pg-2026-12-03-01';
 
 export async function initializeDatabase() {
     if (isInitializing) return;
@@ -465,6 +465,34 @@ async function runPostgresMigrations(database) {
         if (!existingStudentCols.includes('passport_status')) {
             await database.query('ALTER TABLE students ADD COLUMN passport_status TEXT DEFAULT \'Not Generated\'');
             console.log('✅ passport_status column added to students');
+        }
+
+        // The admission number is the students primary key and can be renamed
+        // from the edit form. FKs created without ON UPDATE CASCADE (e.g.
+        // certificates, course_final_exams, student_programmes) make the PK
+        // update fail with a foreign key violation, so rebuild them to cascade.
+        try {
+            const strictStudentFks = await database.query(`
+                SELECT conname, conrelid::regclass::text AS tbl,
+                       (SELECT attname FROM pg_attribute
+                        WHERE attrelid = conrelid AND attnum = conkey[1]) AS col,
+                       confdeltype
+                FROM pg_constraint
+                WHERE contype = 'f'
+                  AND confrelid = 'students'::regclass
+                  AND confupdtype <> 'c'
+                  AND array_length(conkey, 1) = 1
+            `);
+            for (const fk of strictStudentFks.rows) {
+                const onDelete = fk.confdeltype === 'c' ? ' ON DELETE CASCADE'
+                    : fk.confdeltype === 'n' ? ' ON DELETE SET NULL' : '';
+                console.log(`🔄 Postgres Migration: ${fk.tbl}.${fk.conname} -> ON UPDATE CASCADE`);
+                await database.query(`ALTER TABLE ${fk.tbl} DROP CONSTRAINT ${fk.conname}`);
+                await database.query(`ALTER TABLE ${fk.tbl} ADD CONSTRAINT ${fk.conname} FOREIGN KEY (${fk.col}) REFERENCES students(id) ON UPDATE CASCADE${onDelete}`);
+                console.log('✅ Foreign key rebuilt with ON UPDATE CASCADE');
+            }
+        } catch (e) {
+            console.warn('⚠️ students FK cascade migration warning:', e.message);
         }
 
         // --- Faculty Table Migrations ---
