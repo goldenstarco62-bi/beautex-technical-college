@@ -92,7 +92,7 @@ function certTailFromAdmission(admission) {
 
 // Load the course catalogue once and build lookup maps.
 async function loadCourseMaps() {
-    const courses = await query('SELECT id, name, programme_type FROM courses');
+    const courses = await query('SELECT id, name, programme_type, parent_id FROM courses');
     const byId = new Map();
     const byName = new Map();
     for (const c of courses) {
@@ -147,25 +147,33 @@ async function programmesForStudent(student, maps) {
     return courses.length ? courses : coursesFromNames(student.course, maps);
 }
 
-// A student is certified once: every qualification they completed is listed on
-// the same certificate. Diplomas come first, then short courses (each A→Z).
-// The certificate's category — and therefore its number/heading — is the
-// highest qualification listed.
-function splitProgrammes(courses) {
-    return {
-        diplomas: courses.filter(c => categoryOf(c) === 'Diploma')
-            .sort((a, b) => String(a.name).localeCompare(String(b.name))),
-        shorts: courses.filter(c => categoryOf(c) !== 'Diploma')
-            .sort((a, b) => String(a.name).localeCompare(String(b.name))),
-    };
+// A short course belongs on a diploma's certificate only when it is attached to
+// a programme (parent_id). Standalone shorts — Computer Packages, Cyber
+// Security, Website Development, Baking and Pastry — belong to no diploma and
+// are certified separately.
+function isAttached(course) {
+    return course?.parent_id != null && String(course.parent_id).trim() !== '';
 }
 
-function programmeGroup(courses) {
-    const { diplomas, shorts } = splitProgrammes(courses);
-    return {
-        group: [...diplomas, ...shorts],
-        category: diplomas.length ? 'Diploma' : 'Short Course',
-    };
+const byCourseName = (a, b) => String(a.name).localeCompare(String(b.name));
+
+// The certificates a student needs: the diploma group lists the diploma(s)
+// first, then their attached shorts (each A→Z); standalone shorts form their
+// own Short Course certificate. The diploma sets the category — and therefore
+// the heading and number.
+function programmeGroups(courses) {
+    const diplomas = courses.filter(c => categoryOf(c) === 'Diploma').sort(byCourseName);
+    const attached = courses.filter(c => categoryOf(c) !== 'Diploma' && isAttached(c)).sort(byCourseName);
+    const standalone = courses.filter(c => categoryOf(c) !== 'Diploma' && !isAttached(c)).sort(byCourseName);
+    const groups = [];
+    if (diplomas.length || attached.length) {
+        groups.push({
+            group: [...diplomas, ...attached],
+            category: diplomas.length ? 'Diploma' : 'Short Course',
+        });
+    }
+    if (standalone.length) groups.push({ group: standalone, category: 'Short Course' });
+    return groups;
 }
 
 const programmeNames = (group) => group.map(c => qualificationTitle(c.name, categoryOf(c)));
@@ -192,6 +200,26 @@ function certifiedCourseNames(record) {
         .filter(Boolean);
 }
 
+// Which of the student's issued certificates represents this group: same
+// category with full title coverage, else the best title overlap (legacy rows
+// saved before programmes were grouped). A certificate is never used twice.
+function matchCertificate(list, category, titles, used) {
+    const candidates = list.filter(c => !used.has(String(c.id)));
+    const sameCategory = candidates.filter(c => c.category === category);
+    const exact = sameCategory.find(c => {
+        const covered = new Set(certifiedCourseNames(c));
+        return titles.length > 0 && titles.every(t => covered.has(t));
+    });
+    if (exact) return exact;
+    let best = null, bestHits = 0;
+    for (const c of [...sameCategory, ...candidates.filter(c => c.category !== category)]) {
+        const covered = new Set(certifiedCourseNames(c));
+        const hits = titles.filter(t => covered.has(t)).length;
+        if (hits > bestHits) { bestHits = hits; best = c; }
+    }
+    return bestHits > 0 ? best : null;
+}
+
 // GET /certificates/eligible — graduated students with their programme + issue state.
 export async function getEligibleStudents(req, res) {
     try {
@@ -204,7 +232,7 @@ export async function getEligibleStudents(req, res) {
              ORDER BY name`
         );
         const issued = await query(
-            `SELECT student_id, programme_id, category, certificate_number, grade, course_name
+            `SELECT id, student_id, programme_id, category, certificate_number, grade, course_name
              FROM certificates WHERE status = 'Issued'`
         );
         const issuedByStudent = new Map();
@@ -214,8 +242,7 @@ export async function getEligibleStudents(req, res) {
             issuedByStudent.get(sid).push(c);
         }
 
-        // Junction rows drive eligibility; one certificate per student listing
-        // every qualification they completed.
+        // Junction rows drive eligibility; one certificate per group of programmes.
         const links = await query('SELECT student_id, programme_id FROM student_programmes');
         const enrolledByStudent = new Map();
         for (const l of links) {
@@ -232,45 +259,56 @@ export async function getEligibleStudents(req, res) {
             let courses = enrolledByStudent.get(String(s.id)) || [];
             if (courses.length === 0) courses = coursesFromNames(s.course, maps);
             if (courses.length === 0) continue;
-            const { group, category } = programmeGroup(courses);
-            const names = programmeNames(group);
 
+            const groups = programmeGroups(courses);
             const issuedList = issuedByStudent.get(String(s.id)) || [];
-            const existing = issuedList.find(c => c.category === category) || issuedList[0] || null;
-            const covered = new Set(certifiedCourseNames(existing));
-            const pending = existing
-                ? group
-                    .filter(c => !covered.has(qualificationTitle(c.name, categoryOf(c)).toLowerCase()))
-                    .map(c => c.name)
-                : [];
+            const usedCerts = new Set();
+            for (const { group, category } of groups) {
+                const names = programmeNames(group);
+                const titles = names.map(n => n.toLowerCase());
+                let existing = matchCertificate(issuedList, category, titles, usedCerts);
+                // Legacy mislabelled certificate (title does not parse) on a
+                // single-certificate student: keep showing it as issued.
+                if (!existing && groups.length === 1) {
+                    existing = issuedList.find(c => c.category === category) || issuedList[0] || null;
+                }
+                if (existing) usedCerts.add(String(existing.id));
 
-            // Grade from Units Covered: transcript average + final exam (diplomas
-            // use the mean of their stream results; a diploma on the certificate
-            // takes precedence over the short courses beside it).
-            const computed = groupResult(s.id, group, category, gradingCtx);
-            result.push({
-                student_id: s.id,
-                admission_number: s.id,
-                student_name: s.name,
-                email: s.email,
-                photo: s.photo,
-                enrolled_date: s.enrolled_date,
-                completion_date: s.completion_date,
-                programme_id: group[0].id,
-                programme_ids: group.map(c => c.id),
-                category,
-                course_name: names.join(' · '),
-                course_names: names,
-                already_issued: !!existing,
-                certificate_number: existing ? existing.certificate_number : null,
-                grade: existing ? existing.grade : null,
-                // Set when the issued certificate lists only some of the courses,
-                // e.g. the student added a short course after it was issued.
-                issued_course_name: existing ? existing.course_name : null,
-                pending_courses: pending,
-                computed_grade: computed.programme_grade,
-                computed_average: computed.programme_average
-            });
+                const covered = new Set(certifiedCourseNames(existing));
+                const pending = existing
+                    ? group
+                        .filter(c => !covered.has(qualificationTitle(c.name, categoryOf(c)).toLowerCase()))
+                        .map(c => c.name)
+                    : [];
+
+                // Grade from Units Covered: transcript average + final exam (diplomas
+                // use the mean of their stream results; a diploma on the certificate
+                // takes precedence over the short courses beside it).
+                const computed = groupResult(s.id, group, category, gradingCtx);
+                result.push({
+                    student_id: s.id,
+                    admission_number: s.id,
+                    student_name: s.name,
+                    email: s.email,
+                    photo: s.photo,
+                    enrolled_date: s.enrolled_date,
+                    completion_date: s.completion_date,
+                    programme_id: group[0].id,
+                    programme_ids: group.map(c => c.id),
+                    category,
+                    course_name: names.join(' · '),
+                    course_names: names,
+                    already_issued: !!existing,
+                    certificate_number: existing ? existing.certificate_number : null,
+                    grade: existing ? existing.grade : null,
+                    // Set when the issued certificate lists only some of the courses,
+                    // e.g. the student added a short course after it was issued.
+                    issued_course_name: existing ? existing.course_name : null,
+                    pending_courses: pending,
+                    computed_grade: computed.programme_grade,
+                    computed_average: computed.programme_average
+                });
+            }
         }
         res.json(result);
     } catch (error) {
@@ -319,21 +357,29 @@ export async function issueCertificate(req, res) {
             return res.status(400).json({ error: 'Could not resolve a programme for this student. Set their course/programme first.' });
         }
 
-        // Every qualification the student completed is listed on the one certificate;
-        // a diploma on it sets the category (and therefore the heading and number).
-        const { group, category } = programmeGroup(coursesForCert);
+        // The requested programme selects its group (diploma + attached shorts, or
+        // the standalone shorts); the group's highest qualification sets the
+        // category, heading and number.
+        const groups = programmeGroups(coursesForCert);
+        const target = (requestedPid && groups.find(g => g.group.some(c => String(c.id) === requestedPid))) || groups[0];
+        const { group, category } = target;
         const courseName = programmeNames(group).join(' · ');
+        const titles = programmeNames(group).map(n => n.toLowerCase());
         const primaryId = group[0].id;
 
-        // One active certificate per student: revoke it to refresh what it lists.
-        // Legacy students may still hold separate per-programme certificates.
+        // One active certificate per group: revoke it to refresh what it lists.
+        // A separate group (e.g. Computer Packages) may still be issued.
         const activeCerts = await query(
-            `SELECT certificate_number FROM certificates WHERE student_id = ? AND status = 'Issued' ORDER BY certificate_number`,
+            `SELECT certificate_number, course_name FROM certificates WHERE student_id = ? AND status = 'Issued' ORDER BY certificate_number`,
             [student.id]
         );
-        if (activeCerts.length) {
+        const clashing = groups.length === 1 ? activeCerts : activeCerts.filter(ac => {
+            const covered = new Set(certifiedCourseNames(ac));
+            return titles.some(t => covered.has(t));
+        });
+        if (clashing.length) {
             return res.status(409).json({
-                error: `A certificate is already issued for this student (${activeCerts.map(c => c.certificate_number).join(', ')}). Revoke it first to refresh the listed courses.`
+                error: `A certificate for these courses is already issued (${clashing.map(c => c.certificate_number).join(', ')}). Revoke it first to refresh the listed courses.`
             });
         }
 
@@ -352,13 +398,20 @@ export async function issueCertificate(req, res) {
         const record = await withTransaction(async () => {
             const nowIso = new Date().toISOString();
 
-            // Re-issue after a revoke: reactivate the prior Revoked row so its
-            // certificate number stays stable (avoids a UNIQUE clash with the
-            // derived number). Matched per student + category.
-            const prior = await queryOne(
-                `SELECT id FROM certificates WHERE student_id = ? AND category = ? AND status = 'Revoked' ORDER BY revoked_at DESC LIMIT 1`,
-                [student.id, category]
+            // Re-issue after a revoke: reactivate the prior Revoked row for this
+            // group so its certificate number stays stable (avoids a UNIQUE clash
+            // with the derived number). Best title overlap wins, so a revoked
+            // certificate for another group is left alone.
+            const revoked = await query(
+                `SELECT id, course_name FROM certificates WHERE student_id = ? AND status = 'Revoked' ORDER BY revoked_at DESC`,
+                [student.id]
             );
+            let prior = null, priorHits = 0;
+            for (const r of revoked) {
+                const covered = new Set(certifiedCourseNames(r));
+                const hits = titles.filter(t => covered.has(t)).length;
+                if (hits > priorHits) { priorHits = hits; prior = r; }
+            }
             if (prior) {
                 await run(
                     `UPDATE certificates
