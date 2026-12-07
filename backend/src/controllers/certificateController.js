@@ -1,6 +1,7 @@
 import { query, queryOne, run, withTransaction } from '../config/database.js';
 import logger from '../utils/logger.js';
 import { loadGradingContext, programmeResultFromContext } from '../utils/finalGrade.js';
+import { gradeFor } from '../utils/grading.js';
 
 const isPostgres = () => !!process.env.DATABASE_URL?.trim();
 const TEMPLATE_VERSION = 'bttc-cert-2026-10-15-01';
@@ -126,6 +127,71 @@ function categoryOf(course) {
     return course.programme_type === 'Diploma' ? 'Diploma' : 'Short Course';
 }
 
+// Resolve the course records a student's students.course name array points at
+// (legacy rows without junction data).
+function coursesFromNames(rawCourse, maps) {
+    const courses = [];
+    const seen = new Set();
+    for (const name of parseCourseArray(rawCourse)) {
+        const c = maps.byName.get(String(name).toLowerCase().trim());
+        if (c && !seen.has(String(c.id))) { seen.add(String(c.id)); courses.push(c); }
+    }
+    return courses;
+}
+
+// All programmes a student is enrolled in: the junction table first, the course
+// name array as a fallback.
+async function programmesForStudent(student, maps) {
+    const ids = await enrolledProgrammeIds(student.id);
+    const courses = ids.map(id => maps.byId.get(id)).filter(Boolean);
+    return courses.length ? courses : coursesFromNames(student.course, maps);
+}
+
+// A student is certified once: every qualification they completed is listed on
+// the same certificate. Diplomas come first, then short courses (each A→Z).
+// The certificate's category — and therefore its number/heading — is the
+// highest qualification listed.
+function splitProgrammes(courses) {
+    return {
+        diplomas: courses.filter(c => categoryOf(c) === 'Diploma')
+            .sort((a, b) => String(a.name).localeCompare(String(b.name))),
+        shorts: courses.filter(c => categoryOf(c) !== 'Diploma')
+            .sort((a, b) => String(a.name).localeCompare(String(b.name))),
+    };
+}
+
+function programmeGroup(courses) {
+    const { diplomas, shorts } = splitProgrammes(courses);
+    return {
+        group: [...diplomas, ...shorts],
+        category: diplomas.length ? 'Diploma' : 'Short Course',
+    };
+}
+
+const programmeNames = (group) => group.map(c => qualificationTitle(c.name, categoryOf(c)));
+
+// The award grade follows the highest qualification on the certificate: the
+// diploma's result when one is listed, otherwise the mean across short courses.
+// Unset until every course it covers has a complete result.
+function groupResult(studentId, group, category, gradingCtx) {
+    const graded = group.filter(c => categoryOf(c) === category);
+    const results = graded.map(c => programmeResultFromContext(studentId, c, gradingCtx));
+    if (results.length === 1) return results[0];
+    if (!results.every(r => r.programme_average != null)) {
+        return { programme_average: null, programme_grade: null };
+    }
+    const average = Math.round((results.reduce((sum, r) => sum + r.programme_average, 0) / results.length) * 10) / 10;
+    return { programme_average: average, programme_grade: gradeFor(average, gradingCtx.scale) };
+}
+
+// Courses the issued certificate actually lists (its snapshot title).
+function certifiedCourseNames(record) {
+    return String(record?.course_name || '')
+        .split(' · ')
+        .map(n => n.trim().toLowerCase())
+        .filter(Boolean);
+}
+
 // GET /certificates/eligible — graduated students with their programme + issue state.
 export async function getEligibleStudents(req, res) {
     try {
@@ -138,54 +204,73 @@ export async function getEligibleStudents(req, res) {
              ORDER BY name`
         );
         const issued = await query(
-            `SELECT student_id, programme_id, certificate_number, grade FROM certificates WHERE status = 'Issued'`
+            `SELECT student_id, programme_id, category, certificate_number, grade, course_name
+             FROM certificates WHERE status = 'Issued'`
         );
-        const issuedKey = new Set(issued.map(c => `${c.student_id}::${c.programme_id ?? ''}`));
+        const issuedByStudent = new Map();
+        for (const c of issued) {
+            const sid = String(c.student_id);
+            if (!issuedByStudent.has(sid)) issuedByStudent.set(sid, []);
+            issuedByStudent.get(sid).push(c);
+        }
 
-        // Junction rows drive eligibility so a student enrolled in several
-        // programmes appears once per qualification (one certificate each).
+        // Junction rows drive eligibility; one certificate per student listing
+        // every qualification they completed.
         const links = await query('SELECT student_id, programme_id FROM student_programmes');
-        const linkMap = new Map();
+        const enrolledByStudent = new Map();
         for (const l of links) {
+            const course = maps.byId.get(String(l.programme_id));
+            if (!course) continue;
             const sid = String(l.student_id);
-            if (!linkMap.has(sid)) linkMap.set(sid, []);
-            linkMap.get(sid).push(String(l.programme_id));
+            if (!enrolledByStudent.has(sid)) enrolledByStudent.set(sid, []);
+            enrolledByStudent.get(sid).push(course);
         }
 
         const result = [];
         const gradingCtx = await loadGradingContext();
         for (const s of students) {
-            const ids = linkMap.get(String(s.id)) || [];
-            let coursesList = ids.map(id => maps.byId.get(id)).filter(Boolean);
-            if (coursesList.length === 0) {
-                const resolved = resolveProgramme(s, maps);
-                if (resolved) coursesList = [resolved.course];
-            }
-            for (const course of coursesList) {
-                const category = categoryOf(course);
-                const key = `${s.id}::${course.id}`;
-                const existing = issued.find(c => String(c.student_id) === String(s.id) && String(c.programme_id ?? '') === String(course.id));
-                // Grade from Units Covered: transcript average + final exam, or the
-                // mean of a diploma's stream results (Cosmetology → its two streams).
-                const computed = programmeResultFromContext(s.id, course, gradingCtx);
-                result.push({
-                    student_id: s.id,
-                    admission_number: s.id,
-                    student_name: s.name,
-                    email: s.email,
-                    photo: s.photo,
-                    enrolled_date: s.enrolled_date,
-                    completion_date: s.completion_date,
-                    programme_id: course.id,
-                    category,
-                    course_name: qualificationTitle(course.name, category),
-                    already_issued: issuedKey.has(key),
-                    certificate_number: existing ? existing.certificate_number : null,
-                    grade: existing ? existing.grade : null,
-                    computed_grade: computed.programme_grade,
-                    computed_average: computed.programme_average
-                });
-            }
+            let courses = enrolledByStudent.get(String(s.id)) || [];
+            if (courses.length === 0) courses = coursesFromNames(s.course, maps);
+            if (courses.length === 0) continue;
+            const { group, category } = programmeGroup(courses);
+            const names = programmeNames(group);
+
+            const issuedList = issuedByStudent.get(String(s.id)) || [];
+            const existing = issuedList.find(c => c.category === category) || issuedList[0] || null;
+            const covered = new Set(certifiedCourseNames(existing));
+            const pending = existing
+                ? group
+                    .filter(c => !covered.has(qualificationTitle(c.name, categoryOf(c)).toLowerCase()))
+                    .map(c => c.name)
+                : [];
+
+            // Grade from Units Covered: transcript average + final exam (diplomas
+            // use the mean of their stream results; a diploma on the certificate
+            // takes precedence over the short courses beside it).
+            const computed = groupResult(s.id, group, category, gradingCtx);
+            result.push({
+                student_id: s.id,
+                admission_number: s.id,
+                student_name: s.name,
+                email: s.email,
+                photo: s.photo,
+                enrolled_date: s.enrolled_date,
+                completion_date: s.completion_date,
+                programme_id: group[0].id,
+                programme_ids: group.map(c => c.id),
+                category,
+                course_name: names.join(' · '),
+                course_names: names,
+                already_issued: !!existing,
+                certificate_number: existing ? existing.certificate_number : null,
+                grade: existing ? existing.grade : null,
+                // Set when the issued certificate lists only some of the courses,
+                // e.g. the student added a short course after it was issued.
+                issued_course_name: existing ? existing.course_name : null,
+                pending_courses: pending,
+                computed_grade: computed.programme_grade,
+                computed_average: computed.programme_average
+            });
         }
         res.json(result);
     } catch (error) {
@@ -215,63 +300,73 @@ export async function issueCertificate(req, res) {
 
         const maps = await loadCourseMaps();
         const requestedPid = req.body.programme_id != null ? String(req.body.programme_id).trim() : null;
-        const enrolledIds = await enrolledProgrammeIds(student.id);
-        let course = null;
+        const enrolled = await programmesForStudent(student, maps);
+        const enrolledIds = enrolled.map(c => String(c.id));
+        let requested = null;
         if (requestedPid) {
-            course = maps.byId.get(requestedPid) || null;
-            if (!course) return res.status(400).json({ error: `Programme "${requestedPid}" was not found.` });
+            requested = maps.byId.get(requestedPid) || null;
+            if (!requested) return res.status(400).json({ error: `Programme "${requestedPid}" was not found.` });
             if (enrolledIds.length && !enrolledIds.includes(requestedPid)) {
                 return res.status(400).json({ error: 'This student is not enrolled in the selected programme.' });
             }
-        } else if (enrolledIds.length === 1) {
-            course = maps.byId.get(enrolledIds[0]) || null;
-        } else if (enrolledIds.length > 1) {
-            return res.status(400).json({ error: 'This student is enrolled in multiple programmes — select which qualification to certify.' });
-        }
-        if (!course) {
+        } else if (enrolled.length === 0) {
             // Legacy fallback for students without junction rows.
             const resolved = resolveProgramme(student, maps);
-            if (!resolved) return res.status(400).json({ error: 'Could not resolve a programme for this student. Set their course/programme first.' });
-            course = resolved.course;
+            requested = resolved?.course || null;
         }
-        const category = categoryOf(course);
+        const coursesForCert = enrolled.length ? enrolled : (requested ? [requested] : []);
+        if (coursesForCert.length === 0) {
+            return res.status(400).json({ error: 'Could not resolve a programme for this student. Set their course/programme first.' });
+        }
 
-        const already = await queryOne(
-            `SELECT certificate_number FROM certificates WHERE student_id = ? AND programme_id = ? AND status = 'Issued'`,
-            [student.id, course.id]
+        // Every qualification the student completed is listed on the one certificate;
+        // a diploma on it sets the category (and therefore the heading and number).
+        const { group, category } = programmeGroup(coursesForCert);
+        const courseName = programmeNames(group).join(' · ');
+        const primaryId = group[0].id;
+
+        // One active certificate per student: revoke it to refresh what it lists.
+        // Legacy students may still hold separate per-programme certificates.
+        const activeCerts = await query(
+            `SELECT certificate_number FROM certificates WHERE student_id = ? AND status = 'Issued' ORDER BY certificate_number`,
+            [student.id]
         );
-        if (already) return res.status(409).json({ error: `A certificate is already issued for this student and programme (${already.certificate_number}).` });
+        if (activeCerts.length) {
+            return res.status(409).json({
+                error: `A certificate is already issued for this student (${activeCerts.map(c => c.certificate_number).join(', ')}). Revoke it first to refresh the listed courses.`
+            });
+        }
 
         const completionDate = toDateStr(student.completion_date);
         const finalAwardDate = toDateStr(award_date) || completionDate || new Date().toISOString().slice(0, 10);
         const year = parseInt(finalAwardDate.slice(0, 4), 10) || new Date().getFullYear();
-        const courseName = qualificationTitle(course.name, category);
         const issuedBy = req.user?.email || req.user?.id || null;
         const issuedByName = req.user?.name || null;
 
         // Pre-fill the award grade from Units Covered (transcript + final exam).
         // Admins can still correct it afterwards through updateCertificate.
         const gradingCtx = await loadGradingContext();
-        const computed = programmeResultFromContext(student.id, course, gradingCtx);
+        const computed = groupResult(student.id, group, category, gradingCtx);
         const awardGrade = computed.programme_grade;
 
         const record = await withTransaction(async () => {
             const nowIso = new Date().toISOString();
 
-            // Re-issue after a revoke: reactivate the prior Revoked row for this student+programme
-            // so its certificate number stays stable (avoids a UNIQUE clash with the derived number).
+            // Re-issue after a revoke: reactivate the prior Revoked row so its
+            // certificate number stays stable (avoids a UNIQUE clash with the
+            // derived number). Matched per student + category.
             const prior = await queryOne(
-                `SELECT id FROM certificates WHERE student_id = ? AND programme_id = ? AND status = 'Revoked' ORDER BY revoked_at DESC LIMIT 1`,
-                [student.id, course.id]
+                `SELECT id FROM certificates WHERE student_id = ? AND category = ? AND status = 'Revoked' ORDER BY revoked_at DESC LIMIT 1`,
+                [student.id, category]
             );
             if (prior) {
                 await run(
                     `UPDATE certificates
-                        SET status = 'Issued', student_name = ?, course_name = ?, category = ?,
+                        SET status = 'Issued', programme_id = ?, student_name = ?, course_name = ?, category = ?,
                             completion_date = ?, award_date = ?, grade = ?, template_version = ?,
                             issued_by = ?, issued_by_name = ?, revoked_at = NULL, revoke_reason = NULL, updated_at = ?
                       WHERE id = ?`,
-                    [student.name, courseName, category, completionDate, finalAwardDate, awardGrade, TEMPLATE_VERSION,
+                    [primaryId, student.name, courseName, category, completionDate, finalAwardDate, awardGrade, TEMPLATE_VERSION,
                      issuedBy, issuedByName, nowIso, prior.id]
                 );
                 return await queryOne('SELECT * FROM certificates WHERE id = ?', [prior.id]);
@@ -289,7 +384,7 @@ export async function issueCertificate(req, res) {
                     (certificate_number, student_id, programme_id, category, student_name, course_name,
                      admission_number, completion_date, award_date, grade, status, template_version, issued_by, issued_by_name)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Issued', ?, ?, ?)`,
-                [number, student.id, course.id, category, student.name, courseName,
+                [number, student.id, primaryId, category, student.name, courseName,
                  student.id, completionDate, finalAwardDate, awardGrade, TEMPLATE_VERSION, issuedBy, issuedByName]
             );
             const id = insertResult.lastID || insertResult.lastInsertRowid;

@@ -94,8 +94,17 @@ const CERT_H = 1024;
 // Preview scale: how much to shrink the certificate to fit inside the modal.
 const PREVIEW_SCALE = 0.62;
 
+const TITLE_SMALL_WORDS = new Set(['and', 'in', 'of', 'the', 'for', 'a', 'an', 'to', 'at', 'on', 'with']);
+
 function titleCase(s) {
-    return String(s || '').replace(/\b\w/g, c => c.toUpperCase());
+    return String(s || '')
+        .split(/\s+/)
+        .map((word, i) => {
+            const lower = word.toLowerCase();
+            if (i > 0 && TITLE_SMALL_WORDS.has(lower)) return lower;
+            return word.replace(/^\w/, c => c.toUpperCase());
+        })
+        .join(' ');
 }
 
 // Shrinks its own font size until the text fits the available width, so long
@@ -209,10 +218,15 @@ function missingCertFonts() {
 //  Signature zone  --> signatures y810-884, targeted ivory covers for HOD line
 //                     and labels (baked rules at y886-887)
 function CertificateTemplate({ data, innerRef }) {
-    const { bg, seal, signature, studentName, admissionNumber, courseName, category, awardDate, certificateNumber, grade, photo, nita, tveta, hodName, hodSig } = data;
+    const { bg, seal, signature, studentName, admissionNumber, courseName, courseNames, category, awardDate, certificateNumber, grade, photo, nita, tveta, hodName, hodSig } = data;
     const heading = HEADINGS[category] || 'Certificate of Completion';
     const ending = ENDINGS[category] || ENDINGS['Short Course'];
-    const courseDisplay = titleCase(courseName);
+    // A student who took several short courses gets one certificate listing them all.
+    const courses = (Array.isArray(courseNames) && courseNames.length ? courseNames : [courseName])
+        .filter(Boolean)
+        .map(titleCase);
+    const courseDisplay = courses.join(' · ');
+    const multipleCourses = courses.length > 1;
 
     const abs = (style) => ({ position: 'absolute', boxSizing: 'border-box', ...style });
 
@@ -314,7 +328,7 @@ function CertificateTemplate({ data, innerRef }) {
                     overflow: 'hidden',
                 })}
             >
-                <FitLine minScale={0.6}>{courseDisplay}</FitLine>
+                <FitLine minScale={multipleCourses ? 0.5 : 0.6}>{courseDisplay}</FitLine>
             </div>
 
             {/* ── Student name ────────────────────────────────────────────────
@@ -364,7 +378,11 @@ function CertificateTemplate({ data, innerRef }) {
                 })}
             >
                 <div style={{ lineHeight: 1.3 }}>
-                    <FitLine minScale={0.72}>has successfully completed the prescribed course of study in {courseDisplay}</FitLine>
+                    <FitLine minScale={0.72}>
+                        {multipleCourses
+                            ? `has successfully completed the prescribed courses of study in ${courseDisplay}`
+                            : `has successfully completed the prescribed course of study in ${courseDisplay}`}
+                    </FitLine>
                 </div>
                 <div style={{ lineHeight: 1.3 }}>{ending}</div>
             </div>
@@ -654,6 +672,10 @@ export default function Certificates() {
         const nita = await urlToBase64('/nita-logo.png');
         const tveta = await urlToBase64('/tveta-logo.png');
         const hod = hodForCourse(row.course_name);
+        // Issued records only keep the joined title; eligibility rows also send the list.
+        const courseNames = Array.isArray(row.course_names) && row.course_names.length
+            ? row.course_names
+            : String(row.course_name || '').split(' · ').map(s => s.trim()).filter(Boolean);
         // Admin-editable override on the certificate record wins over the course→HOD map.
         const hodName = String(row.hod_name || '').trim() || hod.hod;
         // Uploaded per-certificate signature wins; otherwise use the mapped HOD's
@@ -666,6 +688,7 @@ export default function Certificates() {
             studentName: row.student_name || row.name,
             admissionNumber: row.admission_number || row.student_id,
             courseName: row.course_name,
+            courseNames,
             hodName,
             category: row.category,
             awardDate: row.award_date || row.completion_date,
@@ -677,7 +700,12 @@ export default function Certificates() {
     async function openPreview(row) {
         setBusy(true);
         try {
-            const data = await buildData(row);
+            // An issued certificate previews what was actually printed, not the
+            // refreshed course list (pending_courses flags the difference).
+            const effective = row.already_issued && row.issued_course_name
+                ? { ...row, course_name: row.issued_course_name, course_names: null }
+                : row;
+            const data = await buildData(effective);
             const missing = await missingCertFonts();
             if (missing.length) notify(`Missing font${missing.length > 1 ? 's' : ''} on this computer: ${missing.join(', ')}. Install them for exact rendering.`, 'error');
             setPreview({ data, studentId: row.student_id, programmeId: row.programme_id, issued: !!row.already_issued && !!row.certificate_number, certificateNumber: row.certificate_number || null });
@@ -1249,7 +1277,14 @@ export default function Certificates() {
                                                             ? <span className="text-[10px] font-black text-maroon uppercase">{s.grade || s.computed_grade}{s.computed_average != null && !s.already_issued ? <span className="text-black/40 font-bold normal-case"> · {s.computed_average}%</span> : null}</span>
                                                             : <span className="text-[10px] font-bold text-black/30">Pending exams</span>}
                                                     </td>
-                                                    <td className="py-3 px-3">{s.already_issued ? <span className="text-[10px] font-black text-emerald-600 uppercase">Issued · {s.certificate_number}</span> : <span className="text-[10px] font-black text-amber-600 uppercase">Ready</span>}</td>
+                                                    <td className="py-3 px-3">
+                                                        {s.already_issued ? <span className="text-[10px] font-black text-emerald-600 uppercase">Issued · {s.certificate_number}</span> : <span className="text-[10px] font-black text-amber-600 uppercase">Ready</span>}
+                                                        {s.already_issued && s.pending_courses?.length > 0 && (
+                                                            <div className="text-[9px] font-bold text-amber-600 mt-0.5 normal-case" title="Revoke the certificate and issue it again to list these courses">
+                                                                Not listed: {s.pending_courses.join(', ')}
+                                                            </div>
+                                                        )}
+                                                    </td>
                                                     <td className="py-3 px-3 text-right">
                                                         <button onClick={() => openPreview(s)} className="px-3 py-1.5 rounded-lg bg-maroon text-gold text-[10px] font-black uppercase tracking-wider hover:bg-elite-maroon inline-flex items-center gap-1"><FileCheck2 className="w-3.5 h-3.5" /> Preview</button>
                                                     </td>
