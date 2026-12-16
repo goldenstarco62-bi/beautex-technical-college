@@ -663,6 +663,8 @@ export default function Certificates() {
         if (!q) return eligible;
         return eligible.filter(s => s.student_name?.toLowerCase().includes(q) || s.admission_number?.toLowerCase().includes(q) || s.course_name?.toLowerCase().includes(q));
     }, [eligible, search]);
+    const unissuedEligible = useMemo(() => filteredEligible.filter(s => !s.already_issued), [filteredEligible]);
+    const issuedEligible = useMemo(() => filteredEligible.filter(s => s.already_issued), [filteredEligible]);
 
     async function buildData(row) {
         const photo = await urlToBase64(String(row.passport_photo || row.photo || '').trim());
@@ -1171,6 +1173,50 @@ export default function Certificates() {
 
     const closePreview = () => setPreview(null);
 
+    const renderEligibleTable = (rows) => (
+        <div className="overflow-x-auto">
+            <table className="w-full text-left">
+                <thead>
+                    <tr className="text-[10px] font-black uppercase tracking-widest text-maroon/40 border-b border-maroon/10">
+                        <th className="py-3 px-3">Student</th>
+                        <th className="py-3 px-3">Admission</th>
+                        <th className="py-3 px-3">Qualification</th>
+                        <th className="py-3 px-3">Category</th>
+                        <th className="py-3 px-3">Award Grade</th>
+                        <th className="py-3 px-3">Status</th>
+                        <th className="py-3 px-3 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map(s => (
+                        <tr key={`${s.student_id}-${s.programme_id}`} className="border-b border-maroon/5 hover:bg-maroon/[0.02]">
+                            <td className="py-3 px-3 font-black text-maroon text-sm">{s.student_name}</td>
+                            <td className="py-3 px-3 text-[11px] font-bold text-black/50">{s.admission_number}</td>
+                            <td className="py-3 px-3 text-[11px] font-bold text-black/70">{s.course_name}</td>
+                            <td className="py-3 px-3"><span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${s.category === 'Diploma' ? 'bg-maroon text-gold' : 'bg-gold/20 text-maroon'}`}>{s.category}</span></td>
+                            <td className="py-3 px-3">
+                                {(s.grade || s.computed_grade)
+                                    ? <span className="text-[10px] font-black text-maroon uppercase">{s.grade || s.computed_grade}{s.computed_average != null && !s.already_issued ? <span className="text-black/40 font-bold normal-case"> · {s.computed_average}%</span> : null}</span>
+                                    : <span className="text-[10px] font-bold text-black/30">Pending exams</span>}
+                            </td>
+                            <td className="py-3 px-3">
+                                {s.already_issued ? <span className="text-[10px] font-black text-emerald-600 uppercase">Issued · {s.certificate_number}</span> : <span className="text-[10px] font-black text-amber-600 uppercase">Ready</span>}
+                                {s.already_issued && s.pending_courses?.length > 0 && (
+                                    <div className="text-[9px] font-bold text-amber-600 mt-0.5 normal-case" title="Revoke the certificate and issue it again to list these courses">
+                                        Not listed: {s.pending_courses.join(', ')}
+                                    </div>
+                                )}
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                                <button onClick={() => openPreview(s)} className="px-3 py-1.5 rounded-lg bg-maroon text-gold text-[10px] font-black uppercase tracking-wider hover:bg-elite-maroon inline-flex items-center gap-1"><FileCheck2 className="w-3.5 h-3.5" /> Preview</button>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+
     // The scaled preview height: the template is 1024px tall scaled to PREVIEW_SCALE.
     const scaledH = Math.round(CERT_H * PREVIEW_SCALE); // 635px
 
@@ -1252,46 +1298,25 @@ export default function Certificates() {
                         : error ? <p className="text-red-600 font-bold text-sm py-6">{error}</p>
                         : filteredEligible.length === 0 ? <p className="text-maroon/40 font-bold text-sm py-8 text-center">No graduated students are eligible yet. Mark a student as "Graduated" (or set a completion date) to issue a certificate.</p>
                             : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-left">
-                                        <thead>
-                                            <tr className="text-[10px] font-black uppercase tracking-widest text-maroon/40 border-b border-maroon/10">
-                                                <th className="py-3 px-3">Student</th>
-                                                <th className="py-3 px-3">Admission</th>
-                                                <th className="py-3 px-3">Qualification</th>
-                                                <th className="py-3 px-3">Category</th>
-                                                <th className="py-3 px-3">Award Grade</th>
-                                                <th className="py-3 px-3">Status</th>
-                                                <th className="py-3 px-3 text-right">Action</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {filteredEligible.map(s => (
-                                                <tr key={`${s.student_id}-${s.programme_id}`} className="border-b border-maroon/5 hover:bg-maroon/[0.02]">
-                                                    <td className="py-3 px-3 font-black text-maroon text-sm">{s.student_name}</td>
-                                                    <td className="py-3 px-3 text-[11px] font-bold text-black/50">{s.admission_number}</td>
-                                                    <td className="py-3 px-3 text-[11px] font-bold text-black/70">{s.course_name}</td>
-                                                    <td className="py-3 px-3"><span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${s.category === 'Diploma' ? 'bg-maroon text-gold' : 'bg-gold/20 text-maroon'}`}>{s.category}</span></td>
-                                                    <td className="py-3 px-3">
-                                                        {(s.grade || s.computed_grade)
-                                                            ? <span className="text-[10px] font-black text-maroon uppercase">{s.grade || s.computed_grade}{s.computed_average != null && !s.already_issued ? <span className="text-black/40 font-bold normal-case"> · {s.computed_average}%</span> : null}</span>
-                                                            : <span className="text-[10px] font-bold text-black/30">Pending exams</span>}
-                                                    </td>
-                                                    <td className="py-3 px-3">
-                                                        {s.already_issued ? <span className="text-[10px] font-black text-emerald-600 uppercase">Issued · {s.certificate_number}</span> : <span className="text-[10px] font-black text-amber-600 uppercase">Ready</span>}
-                                                        {s.already_issued && s.pending_courses?.length > 0 && (
-                                                            <div className="text-[9px] font-bold text-amber-600 mt-0.5 normal-case" title="Revoke the certificate and issue it again to list these courses">
-                                                                Not listed: {s.pending_courses.join(', ')}
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td className="py-3 px-3 text-right">
-                                                        <button onClick={() => openPreview(s)} className="px-3 py-1.5 rounded-lg bg-maroon text-gold text-[10px] font-black uppercase tracking-wider hover:bg-elite-maroon inline-flex items-center gap-1"><FileCheck2 className="w-3.5 h-3.5" /> Preview</button>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
+                                <div className="space-y-8">
+                                    <section>
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <h2 className="text-[11px] font-black uppercase tracking-widest text-maroon">Unissued Certificates</h2>
+                                            <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[10px] font-black">{unissuedEligible.length}</span>
+                                        </div>
+                                        {unissuedEligible.length === 0
+                                            ? <p className="text-maroon/40 font-bold text-sm py-4">All eligible certificates have been issued.</p>
+                                            : renderEligibleTable(unissuedEligible)}
+                                    </section>
+                                    <section>
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <h2 className="text-[11px] font-black uppercase tracking-widest text-maroon">Issued Certificates</h2>
+                                            <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-black">{issuedEligible.length}</span>
+                                        </div>
+                                        {issuedEligible.length === 0
+                                            ? <p className="text-maroon/40 font-bold text-sm py-4">No certificates issued yet.</p>
+                                            : renderEligibleTable(issuedEligible)}
+                                    </section>
                                 </div>
                             )}
                 </div>
